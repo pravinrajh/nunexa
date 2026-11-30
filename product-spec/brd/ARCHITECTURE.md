@@ -72,11 +72,13 @@ FirstPassParser
 OcrBackend
   recognize(image) -> OcrResult
 
-LlmExtractor
-  extract(text_or_blocks, schema, instructions) -> ExtractionResult
+FieldExtractor   # FROZEN — see AI-EXTRACTION-LOCKED.md
+  extract(text, fields, instruction?) -> ExtractResult
+  # Only Stage 3. Worker-only secrets. Ordered fallback chain.
 
 RulesEngine
   apply(text, rules) -> PartialExtraction
+  # If rules cover required fields → never call AI
 
 Storage
   put / get / delete with TTL
@@ -90,10 +92,10 @@ Notifier
 - `LiteParseOcriaNanoAdapter` — gated; license required for competing SaaS  
 - `TesseractFallbackAdapter` — emergency  
 
-**Pass-B / LLM:**
-- `GeminiFlashLiteExtractor` — primary  
-- `OpenAiMiniExtractor` — fallback  
-- `GeminiFlashExtractor` — hard pages  
+**Stage 3 AI (locked):**
+- `GeminiFlashLiteExtractor` — primary (`GEMINI_API_KEY`)  
+- Additional vendors — same `extract(text, fields)` + own secret  
+- `FallbackChain` — one provider at a time; job stores provider/model/tokens/usedFallback, never the key  
 
 ---
 

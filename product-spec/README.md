@@ -17,6 +17,7 @@ This folder is the **requirements** source of truth. Implementation lives in **`
 | [`brd/DATA-MODEL.md`](./brd/DATA-MODEL.md) | Database entities |
 | [`brd/API-OUTLINE.md`](./brd/API-OUTLINE.md) | Public API + webhooks |
 | [`brd/REUSE-FROM-GNOSIS.md`](./brd/REUSE-FROM-GNOSIS.md) | What to copy from Gnosis |
+| [`brd/AI-EXTRACTION-LOCKED.md`](./brd/AI-EXTRACTION-LOCKED.md) | **Frozen** Stage 3 AI / fallback rules |
 | [`../nunexa/BUILD-PLAN.md`](../nunexa/BUILD-PLAN.md) | **Nunexa build plan (start here to code)** |
 
 ## Decisions

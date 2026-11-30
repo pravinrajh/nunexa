@@ -292,6 +292,7 @@ Target blended COGS ≤ ₹0.50/page early; ≤ ₹0.20 when Memory hit-rate ≥
 | 2026-11-30 | Spec lives in `product-spec/` | Separate from old Gnosis docs |
 | 2026-11-30 | Brand locked: **Nunexa**; app in `nunexa/` | User decision |
 | 2026-11-30 | Host deferred — local Docker Postgres first | User buys host later |
+| 2026-11-30 | **Stage 3 AI frozen** — Gemini Flash-Lite first; secrets outside code; ordered fallback; rules skip AI; worker-only API calls | User freeze |
 
 ---
 
@@ -299,6 +300,7 @@ Target blended COGS ≤ ₹0.50/page early; ≤ ₹0.20 when Memory hit-rate ≥
 
 - [EXECUTION-PLAN.md](./EXECUTION-PLAN.md) — build order  
 - [ARCHITECTURE.md](./ARCHITECTURE.md) — system design  
+- [AI-EXTRACTION-LOCKED.md](./AI-EXTRACTION-LOCKED.md) — **Stage 3 AI freeze**  
 - [DATA-MODEL.md](./DATA-MODEL.md) — schema  
 - [API-OUTLINE.md](./API-OUTLINE.md) — API  
 - [REUSE-FROM-GNOSIS.md](./REUSE-FROM-GNOSIS.md) — reuse map  
