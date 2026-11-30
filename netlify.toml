@@ -1,0 +1,15 @@
+# Nunexa on Netlify Free — hosts the Next.js web app only.
+# Postgres: use free Neon (see DEPLOY.md). Python OCR worker is NOT on Netlify.
+
+[build]
+  base = "apps/web"
+  command = "npx prisma generate --schema=../../prisma/schema.prisma && npm run build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "20"
+  # Set these in Netlify UI → Site settings → Environment variables:
+  # DATABASE_URL, NEXTAUTH_SECRET, NEXTAUTH_URL
+
+[[plugins]]
+  package = "@netlify/plugin-nextjs"

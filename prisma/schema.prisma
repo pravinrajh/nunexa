@@ -1,0 +1,201 @@
+// Nunexa — P0 starter schema (extend per product-spec/brd/DATA-MODEL.md)
+
+generator client {
+  provider = "prisma-client-js"
+  // Web app imports @prisma/client — generate into apps/web
+  output   = "../apps/web/node_modules/.prisma/client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Organization {
+  id            String   @id @default(cuid())
+  name          String
+  status        String   @default("active")
+  retentionDays Int      @default(90)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  members   OrganizationMember[]
+  templates Template[]
+  jobs      Job[]
+  apiKeys   ApiKey[]
+  webhooks  Webhook[]
+  auditLogs AuditLog[]
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String?
+  passwordHash String
+  status       String   @default("active")
+  // B2C freemium: lifetime free job count
+  freeJobsUsed Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  memberships OrganizationMember[]
+  jobs        Job[]
+  auditLogs   AuditLog[]
+}
+
+model OrganizationMember {
+  id             String   @id @default(cuid())
+  organizationId String
+  userId         String
+  role           String   @default("member") // admin | member | api
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, userId])
+}
+
+model GuestSession {
+  id                String   @id @default(cuid())
+  deviceFingerprint String   @unique
+  usedJobs          Int      @default(0)
+  createdAt         DateTime @default(now())
+  lastSeenAt        DateTime @default(now())
+
+  jobs Job[]
+}
+
+model Template {
+  id             String   @id @default(cuid())
+  organizationId String
+  name           String
+  documentType   String   @default("invoice")
+  fieldsJson     String   @default("[]")
+  instructions   String?
+  isPublished    Boolean  @default(false)
+  version        Int      @default(1)
+  extractionRulesJson String?
+  primaryModel   String?
+  fallbackModelsJson String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  jobs         Job[]
+
+  @@index([organizationId])
+}
+
+model Job {
+  id               String    @id @default(cuid())
+  organizationId   String?
+  userId           String?
+  guestSessionId   String?
+  templateId       String?
+  channel          String    @default("b2c") // b2c | b2b
+  mode             String    @default("selected_fields")
+  fileName         String
+  fileSize         Int
+  mimeType         String
+  storageKey       String
+  status           String    @default("queued")
+  stage            String?
+  pageCount        Int?
+  billablePages    Int?
+  classificationJson String?
+  previewMarkdown  String?
+  detectedFieldsJson String?
+  selectedFieldsJson String?
+  extractedJson    String?
+  validationJson   String?
+  confidenceJson   String?
+  ocrEngine        String?
+  llmModelUsed     String?
+  usedFallback     Boolean   @default(false)
+  errorMessage     String?
+  errorCode        String?
+  originalDeletedAt DateTime?
+  retentionUntil   DateTime?
+  totalProcessingMs Int?
+  createdAt        DateTime  @default(now())
+  completedAt      DateTime?
+
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  guestSession GuestSession? @relation(fields: [guestSessionId], references: [id], onDelete: SetNull)
+  template     Template?     @relation(fields: [templateId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model ApiKey {
+  id             String    @id @default(cuid())
+  organizationId String
+  keyPrefix      String
+  secretHash     String
+  name           String?
+  scopes         String    @default("extract:write,extract:read,templates:read")
+  status         String    @default("active")
+  expiresAt      DateTime?
+  lastUsedAt     DateTime?
+  createdAt      DateTime  @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@index([keyPrefix])
+}
+
+model Webhook {
+  id               String    @id @default(cuid())
+  organizationId   String
+  url              String
+  secret           String?
+  events           String    @default("extraction.completed,extraction.failed,extraction.review_required")
+  status           String    @default("active")
+  lastTriggeredAt  DateTime?
+  lastResponseCode Int?
+  createdAt        DateTime  @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+}
+
+model AuditLog {
+  id             String   @id @default(cuid())
+  organizationId String
+  actorId        String?
+  actorType      String   @default("user")
+  action         String
+  resourceType   String?
+  resourceId     String?
+  metadataJson   String?
+  timestamp      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User?        @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId])
+  @@index([timestamp])
+}
+
+model DocumentMemory {
+  id             String   @id @default(cuid())
+  organizationId String?
+  templateId     String?
+  fingerprint    String
+  docType        String?
+  labelMapJson   String?
+  rulesJson      String?
+  successCount   Int      @default(0)
+  failCount      Int      @default(0)
+  lastSeenAt     DateTime @default(now())
+  createdAt      DateTime @default(now())
+
+  @@index([fingerprint])
+  @@index([organizationId])
+}

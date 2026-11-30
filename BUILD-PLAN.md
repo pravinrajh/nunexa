@@ -1,0 +1,226 @@
+# Nunexa — Build Plan
+
+**Brand:** Nunexa  
+**Specs:** [`../product-spec/brd/`](../product-spec/brd/)  
+**Host:** Deferred — develop on **local Docker Postgres**; buy Railway/Fly/VPS later  
+**OCRia-nano in prod:** No for v1 (license) — use LiteParse + PaddleOCR  
+
+**Rule:** P0 → P6 in order. **Never skip P1 (Classify).**
+
+---
+
+## Current decisions
+
+| Item | Choice |
+|---|---|
+| Brand | Nunexa |
+| Code | New folder `nunexa/` |
+| Host | Buy later |
+| Local DB | `docker compose up -d` (Postgres) |
+| LLM | Gemini Flash-Lite primary; gpt-4o-mini fallback (keys when needed) |
+
+---
+
+## Repo layout
+
+```
+nunexa/
+  BUILD-PLAN.md          ← this file
+  README.md
+  .env.example
+  docker-compose.yml     ← local Postgres only
+  prisma/schema.prisma   ← shared DB schema
+  apps/
+    web/                 ← Next.js (B2C + B2B + /api/v1)
+    worker/              ← Python classify + parse + extract
+  fixtures/samples/      ← India GST / KYC test files (you add)
+  scripts/               ← seed, migrate helpers
+```
+
+`product-spec/` stays the requirements vault. Do not put product code there.
+
+---
+
+## Phase schedule
+
+| Phase | Focus | Est. | Done when |
+|---|---|---|---|
+| **P0** | Foundation | ~1 wk | Login, org, empty Nunexa UI shells, DB up locally |
+| **P1** | Classify + Pass-A | ~2 wk | Every job has classification + preview text |
+| **P2** | B2C MVP | ~2 wk | Guest 1 + free 7 + field select + CSV/XLSX/DOCX |
+| **P3** | Templates + Memory | ~2 wk | Multi-template + rules path on repeat invoice |
+| **P4** | API + webhooks | ~2 wk | curl + webhook.site integration works |
+| **P5** | Billing | ~1–2 wk | Razorpay test + quotas enforced |
+| **P6** | India harden | ~2 wk | Golden-set metrics; then buy host & deploy |
+
+---
+
+## P0 — Foundation (start here)
+
+### Goals
+- Nunexa branding on empty app
+- Postgres via Docker Compose
+- Prisma: Organization, User, Membership (+ stub Job/Template)
+- Auth: signup/login → creates org
+- Shells: B2C Extract | B2B Templates | Settings (placeholders)
+- Worker health endpoint only
+
+### Tasks
+1. [x] `.env` + local Postgres (Homebrew; Docker optional — not installed on this Mac)
+2. [x] `npx prisma db push` from `nunexa/`
+3. [x] NextAuth credentials in `apps/web`
+4. [x] Signup API creates User + Organization + admin Membership
+5. [x] Home page: login/signup + authenticated tab shells
+6. [x] `apps/worker` FastAPI `/health`
+7. [x] README documents local run (host deferred)
+
+### Acceptance
+- [x] Postgres up (brew `postgresql@16` + DB `nunexa`)
+- [x] Signup → login → Nunexa dashboard shells
+- [x] Two users = two orgs (verified via signup API)
+- [x] Worker health on `:8000`
+
+### Explicitly skip in P0
+Deploy, OCR, billing, API keys UI polish.
+
+---
+
+## P1 — Classify + Pass-A ★
+
+### Goals
+OCRia-style Stage 0 + 1 in `apps/worker`.
+
+### Tasks
+1. [ ] Job create from web → `status=queued` in DB
+2. [ ] Worker polls queued jobs (`FOR UPDATE SKIP LOCKED` or simple claim)
+3. [ ] Classifier → `DocumentProfile` + per-page `needs_ocr` / layout reasons
+4. [ ] Digital PDF: native text; scan/image: PaddleOCR
+5. [ ] Save `classification_json` + `preview_markdown` on Job
+6. [ ] Web: upload → poll → show preview below upload
+
+### Acceptance
+- [ ] Digital invoice: mostly T0 / `needs_ocr=false`
+- [ ] Photo/scan: `needs_ocr=true` + OCR text in preview
+- [ ] Classification visible in job JSON
+
+---
+
+## P2 — B2C MVP
+
+### Tasks
+1. [ ] Auto-detect fields from preview/blocks
+2. [ ] Checklist UI + custom field + attempt log
+3. [ ] LLM extract selected fields (Flash-Lite)
+4. [ ] Export JSON/CSV/XLSX/DOCX
+5. [ ] Guest 1 job; auth 7 lifetime counter
+6. [ ] Delete original after success; history list
+7. [ ] Camera capture input
+8. [ ] Confidence badges
+
+### Acceptance
+- [ ] Guest blocked on 2nd try without signup
+- [ ] 8th auth job blocked (paywall stub OK)
+- [ ] CSV columns = selected fields only
+
+---
+
+## P3 — Templates + Document Memory
+
+### Tasks
+1. [ ] Template CRUD + publish immutable version
+2. [ ] Sample → field pick → save
+3. [ ] DocumentMemory fingerprint + rules JSON
+4. [ ] Rules engine before LLM (T3)
+5. [ ] Auto-suggest rules after LLM success
+
+### Acceptance
+- [ ] Org has Invoice + KYC templates
+- [ ] Repeat same-layout invoice can skip LLM when rules complete
+
+---
+
+## P4 — Public API + webhooks
+
+### Tasks
+1. [ ] API keys (hash; show once)
+2. [ ] `POST/GET /api/v1/extractions`, export
+3. [ ] Webhooks + HMAC
+4. [ ] Usage ledger per `template_id`
+5. [ ] Rate limit + curl docs page
+
+### Acceptance
+- [ ] curl with key → 202 → completed JSON
+- [ ] webhook.site receives signed event
+- [ ] Revoked key → 401
+
+---
+
+## P5 — Billing (still local / test keys)
+
+### Tasks
+1. [ ] PlanLimit enforcement
+2. [ ] Razorpay test mode
+3. [ ] Billable pages from classification
+4. [ ] Fallback model chain + cost log
+
+### Acceptance
+- [ ] Free exhausted → checkout test path
+- [ ] Ledger matches usage
+
+---
+
+## P6 — India harden → then buy host
+
+### Tasks
+1. [ ] Golden set under `fixtures/samples/`
+2. [ ] Measure BRD metrics; tune camera/deskew
+3. [ ] Stuck-job sweeper + retention cron
+4. [ ] Security pass
+5. [ ] **Then** buy host + domain (`nunexa.in` / `.com` if available)
+6. [ ] Deploy web + worker + managed Postgres + R2/S3
+
+### Host buy checklist (later)
+- [ ] Domain DNS
+- [ ] Managed Postgres
+- [ ] Object storage
+- [ ] Secrets: `NEXTAUTH_SECRET`, LLM keys, Razorpay live
+- [ ] Separate worker process/service
+- [ ] HTTPS + `NEXTAUTH_URL`
+
+---
+
+## Week view (full-time solo)
+
+| Week | Phase |
+|---|---|
+| 1 | P0 |
+| 2–3 | P1 |
+| 4–5 | P2 |
+| 6–7 | P3 |
+| 8–9 | P4 |
+| 10 | P5 |
+| 11–12 | P6 + host |
+
+---
+
+## Daily loop (while building)
+
+1. Pick next unchecked task in current phase  
+2. Implement smallest slice  
+3. Test on one India PDF or image  
+4. Tick acceptance item  
+5. Do not start next phase until current acceptance passes  
+
+---
+
+## Immediate next command
+
+```bash
+cd nunexa
+cp .env.example .env
+docker compose up -d
+cd apps/web && npm install   # if needed
+# then start P0 auth + prisma migrate
+```
+
+Say **“Start P0”** in Agent mode to implement foundation code next.

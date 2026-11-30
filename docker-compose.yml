@@ -1,0 +1,22 @@
+# Local development only — buy managed Postgres when you deploy
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: nunexa-postgres
+    restart: unless-stopped
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: nunexa
+      POSTGRES_PASSWORD: nunexa
+      POSTGRES_DB: nunexa
+    volumes:
+      - nunexa_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nunexa -d nunexa"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  nunexa_pg_data:

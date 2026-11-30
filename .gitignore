@@ -1,0 +1,43 @@
+# dependencies
+node_modules/
+apps/web/node_modules/
+apps/worker/.venv/
+apps/worker/venv/
+__pycache__/
+*.pyc
+.Python
+
+# env & secrets
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# next
+apps/web/.next/
+apps/web/out/
+
+# prisma
+prisma/*.db
+prisma/*.db-journal
+
+# uploads / local storage
+.tmp/
+uploads/
+*.log
+
+# ide / os
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# python
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+dist/
+build/
+
+# docker volumes
+postgres-data/
