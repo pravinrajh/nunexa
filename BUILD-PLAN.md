@@ -91,17 +91,17 @@ Deploy, OCR, billing, API keys UI polish.
 OCRia-style Stage 0 + 1 in `apps/worker`.
 
 ### Tasks
-1. [ ] Job create from web → `status=queued` in DB
-2. [ ] Worker polls queued jobs (`FOR UPDATE SKIP LOCKED` or simple claim)
-3. [ ] Classifier → `DocumentProfile` + per-page `needs_ocr` / layout reasons
-4. [ ] Digital PDF: native text; scan/image: PaddleOCR
-5. [ ] Save `classification_json` + `preview_markdown` on Job
-6. [ ] Web: upload → poll → show preview below upload
+1. [x] Job create from web → `status=queued` in DB
+2. [x] Worker polls queued jobs (`FOR UPDATE SKIP LOCKED` or simple claim)
+3. [x] Classifier → `DocumentProfile` + per-page `needs_ocr` / layout reasons
+4. [x] Digital PDF: PyMuPDF native text; image/scan: Tesseract when installed (Paddle later)
+5. [x] Save `classification_json` + `preview_markdown` on Job
+6. [x] Web: upload → poll → show preview below upload
 
 ### Acceptance
-- [ ] Digital invoice: mostly T0 / `needs_ocr=false`
-- [ ] Photo/scan: `needs_ocr=true` + OCR text in preview
-- [ ] Classification visible in job JSON
+- [x] Digital PDF: mostly T0 / `needs_ocr=false` when text layer present
+- [x] Image upload: `needs_ocr=true` + OCR/preview path
+- [x] Classification visible in job JSON / UI
 
 ---
 

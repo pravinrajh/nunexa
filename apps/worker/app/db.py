@@ -1,0 +1,84 @@
+"""Postgres access for the worker (same DATABASE_URL as the web app)."""
+
+from __future__ import annotations
+
+import os
+from contextlib import contextmanager
+from typing import Any, Iterator
+
+import psycopg
+from psycopg.rows import dict_row
+
+
+def database_url() -> str:
+    url = os.environ.get("DATABASE_URL")
+    if not url:
+        raise RuntimeError("DATABASE_URL is not set")
+    # Prisma uses ?schema=public — strip for psycopg
+    if "?" in url:
+        base, _ = url.split("?", 1)
+        return base
+    return url
+
+
+@contextmanager
+def connect() -> Iterator[psycopg.Connection]:
+    with psycopg.connect(database_url(), row_factory=dict_row) as conn:
+        yield conn
+
+
+def fetch_job(job_id: str) -> dict[str, Any] | None:
+    with connect() as conn:
+        row = conn.execute('SELECT * FROM "Job" WHERE id = %s', (job_id,)).fetchone()
+        return dict(row) if row else None
+
+
+def claim_next_queued() -> dict[str, Any] | None:
+    with connect() as conn:
+        row = conn.execute(
+            """
+            UPDATE "Job"
+            SET status = 'processing', stage = 'classifying'
+            WHERE id = (
+              SELECT id FROM "Job"
+              WHERE status = 'queued'
+              ORDER BY "createdAt" ASC
+              FOR UPDATE SKIP LOCKED
+              LIMIT 1
+            )
+            RETURNING *
+            """
+        ).fetchone()
+        conn.commit()
+        return dict(row) if row else None
+
+
+def claim_job(job_id: str) -> dict[str, Any] | None:
+    """Atomically take a queued job. Returns None if already claimed/finished."""
+    with connect() as conn:
+        row = conn.execute(
+            """
+            UPDATE "Job"
+            SET status = 'processing', stage = 'classifying'
+            WHERE id = %s AND status = 'queued'
+            RETURNING *
+            """,
+            (job_id,),
+        ).fetchone()
+        conn.commit()
+        return dict(row) if row else None
+
+
+def update_job(job_id: str, **fields: Any) -> None:
+    if not fields:
+        return
+    cols = []
+    vals: list[Any] = []
+    for key, value in fields.items():
+        cols.append(f'"{key}" = %s')
+        vals.append(value)
+    vals.append(job_id)
+    sql = f'UPDATE "Job" SET {", ".join(cols)} WHERE id = %s'
+    with connect() as conn:
+        conn.execute(sql, vals)
+        conn.commit()

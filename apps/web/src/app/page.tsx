@@ -2,6 +2,7 @@
 
 import { FormEvent, useState } from 'react'
 import { signIn, signOut, useSession } from 'next-auth/react'
+import { ExtractPanel } from '@/frontend/extract-panel'
 
 type Tab = 'extract' | 'templates' | 'settings'
 
@@ -185,12 +186,7 @@ function Dashboard({
           </TabButton>
         </div>
 
-        {tab === 'extract' && (
-          <Panel
-            title="Extract"
-            body="Upload or capture a document, preview text, select fields, export CSV / Excel / DOC. Wired in P1–P2."
-          />
-        )}
+        {tab === 'extract' && <ExtractPanel />}
         {tab === 'templates' && (
           <Panel
             title="Templates"

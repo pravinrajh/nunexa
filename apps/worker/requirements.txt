@@ -3,4 +3,9 @@ uvicorn[standard]==0.34.0
 pydantic==2.10.4
 python-multipart==0.0.20
 httpx==0.28.1
-# P1+: add liteparse, paddleocr, pillow, pymupdf as needed
+pymupdf==1.25.3
+Pillow==11.1.0
+psycopg[binary]==3.2.4
+python-dotenv==1.0.1
+# Optional OCR (install system tesseract for best results):
+pytesseract==0.3.13
