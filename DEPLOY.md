@@ -1,82 +1,47 @@
-# One deploy only — Netlify Free
+# Deploy = ONE Netlify site = ONE URL
 
-Nunexa is set up so you deploy **one site** on Netlify.
+You open **only** something like:
 
-```
-┌─────────────────────────────────────────┐
-│  ONE Netlify site (apps/web)            │
-│                                         │
-│  Frontend  → pages / UI (React)         │
-│  Backend   → /api/* (serverless)        │
-│              stores data via Prisma     │
-└──────────────────┬──────────────────────┘
-                   │
-                   ▼
-            Neon Free Postgres
-            (database only — not a second “app deploy”)
-```
+`https://nunexa-xxxx.netlify.app`
 
-Python `apps/worker` is **not** part of Netlify. OCR later = local or another host.
+That is the only website. Frontend + backend API are both inside that one site.
 
 ---
 
-## Folder meaning
+## Why Neon was mentioned (not a second deploy)
 
-| Path | Role on Netlify |
-|---|---|
-| `apps/web/src/frontend/` | UI components |
-| `apps/web/src/app/page.tsx` | Frontend screens |
-| `apps/web/src/backend/` | Backend logic (DB, auth) |
-| `apps/web/src/app/api/` | Backend HTTP API |
-| `apps/worker/` | Local only — skip for Netlify |
+| | Netlify | Neon |
+|---|---|---|
+| What it is | Your **app** (pages + `/api`) | **Database** only (stores users) |
+| Do you get a second public URL? | **Yes — this is your site** | **No** — you never open Neon as a website |
+| Do you “deploy” the app there? | **Yes — once** | No — only paste a connection string |
+
+Think: Netlify = restaurant (one address). Neon = fridge in the kitchen (customers never go there).
+
+Without any database, **Sign up / Sign in cannot save accounts**. Netlify Free does not include Postgres, so the fridge has to be Neon (free) or similar.
 
 ---
 
-## Steps (once)
+## What you do (still one app URL)
 
-### 1. Free database — Neon
-
-1. https://neon.tech → create project  
-2. Copy connection string  
-3. On your Mac:
-
-```bash
-cd nunexa
-export DATABASE_URL="postgresql://...@...neon.tech/neondb?sslmode=require"
-npx prisma db push
-```
-
-### 2. One Netlify site
-
-1. https://app.netlify.com → **Add new site → Import an existing project**  
-2. GitHub → **`pravinrajh/nunexa`**  
-3. Leave build settings from `netlify.toml` (base `apps/web`)  
-4. **Environment variables:**
+1. Create **one** Netlify site from GitHub `pravinrajh/nunexa`
+2. Create a free Neon project → copy `DATABASE_URL` (settings only, not a second site)
+3. In Netlify → Environment variables:
 
 | Key | Value |
 |---|---|
-| `DATABASE_URL` | Neon URL |
-| `NEXTAUTH_SECRET` | output of `openssl rand -base64 32` |
-| `NEXTAUTH_URL` | `https://YOUR-SITE.netlify.app` (set after first URL is known) |
+| `DATABASE_URL` | Neon connection string |
+| `NEXTAUTH_SECRET` | `openssl rand -base64 32` |
+| `NEXTAUTH_URL` | your **single** Netlify URL |
 
-5. Deploy → open URL → Sign up  
-
-That is the **only** app deploy. No separate backend server to host.
+4. Deploy once → use that **one** URL
 
 ---
 
-## Local (same shape)
+## Not deployed on Netlify
 
-```bash
-# terminal 1 — one process = frontend + backend API
-cd nunexa/apps/web && npm run dev
-```
-
-Worker optional (P1+ only): see `apps/worker/README.md`.
+- `apps/worker` (Python OCR) — local later. Not a second public URL either.
 
 ---
 
-## GitHub
-
-https://github.com/pravinrajh/nunexa  
-Push to `main` → Netlify auto-redeploys (if linked).
+Repo: https://github.com/pravinrajh/nunexa
