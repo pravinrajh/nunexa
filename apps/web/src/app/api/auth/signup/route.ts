@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import bcrypt from 'bcryptjs'
-import { db } from '@/lib/db'
+import { db } from '@/backend/db'
 
 export async function POST(req: NextRequest) {
   try {

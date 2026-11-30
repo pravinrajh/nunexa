@@ -1,5 +1,5 @@
-# Nunexa on Netlify Free — hosts the Next.js web app only.
-# Postgres: use free Neon (see DEPLOY.md). Python OCR worker is NOT on Netlify.
+# ONE Netlify deploy = frontend UI + backend API (Next.js)
+# Database = Neon (env DATABASE_URL). Worker is not deployed here.
 
 [build]
   base = "apps/web"
@@ -8,8 +8,6 @@
 
 [build.environment]
   NODE_VERSION = "20"
-  # Set these in Netlify UI → Site settings → Environment variables:
-  # DATABASE_URL, NEXTAUTH_SECRET, NEXTAUTH_URL
 
 [[plugins]]
   package = "@netlify/plugin-nextjs"

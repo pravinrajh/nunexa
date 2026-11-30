@@ -1,7 +1,7 @@
 import type { NextAuthOptions } from 'next-auth'
 import CredentialsProvider from 'next-auth/providers/credentials'
 import bcrypt from 'bcryptjs'
-import { db } from '@/lib/db'
+import { db } from '@/backend/db'
 
 export const authOptions: NextAuthOptions = {
   session: { strategy: 'jwt' },

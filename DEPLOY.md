@@ -1,66 +1,82 @@
-# Deploy Nunexa (GitHub + Netlify Free)
+# One deploy only — Netlify Free
 
-## What runs where
+Nunexa is set up so you deploy **one site** on Netlify.
 
-| Piece | Free host |
+```
+┌─────────────────────────────────────────┐
+│  ONE Netlify site (apps/web)            │
+│                                         │
+│  Frontend  → pages / UI (React)         │
+│  Backend   → /api/* (serverless)        │
+│              stores data via Prisma     │
+└──────────────────┬──────────────────────┘
+                   │
+                   ▼
+            Neon Free Postgres
+            (database only — not a second “app deploy”)
+```
+
+Python `apps/worker` is **not** part of Netlify. OCR later = local or another host.
+
+---
+
+## Folder meaning
+
+| Path | Role on Netlify |
 |---|---|
-| Code | **GitHub** `pravinrajh/nunexa` |
-| Web (Next.js + auth) | **Netlify Free** |
-| Postgres | **Neon Free** (Netlify has no database) |
-| Python OCR worker | **Not on Netlify** — keep local for P1+, or use Render/Railway later |
-
-Netlify Free is fine for the P0 site (signup/login/shells). Heavy OCR cannot run as a Netlify Function (timeouts / no long Python process).
-
----
-
-## 1. GitHub (done when you push)
-
-Repo: https://github.com/pravinrajh/nunexa
+| `apps/web/src/frontend/` | UI components |
+| `apps/web/src/app/page.tsx` | Frontend screens |
+| `apps/web/src/backend/` | Backend logic (DB, auth) |
+| `apps/web/src/app/api/` | Backend HTTP API |
+| `apps/worker/` | Local only — skip for Netlify |
 
 ---
 
-## 2. Free Postgres (Neon) — required before Netlify works with auth
+## Steps (once)
 
-1. Sign up: https://neon.tech (free)
-2. Create project → copy connection string  
-   Example: `postgresql://user:pass@ep-xxx.aws.neon.tech/neondb?sslmode=require`
-3. From your machine (once):
+### 1. Free database — Neon
+
+1. https://neon.tech → create project  
+2. Copy connection string  
+3. On your Mac:
 
 ```bash
 cd nunexa
-export DATABASE_URL="paste-neon-url-here"
+export DATABASE_URL="postgresql://...@...neon.tech/neondb?sslmode=require"
 npx prisma db push
 ```
 
----
+### 2. One Netlify site
 
-## 3. Netlify Free
-
-1. Sign up: https://app.netlify.com (no card needed on Free plan)
-2. **Add new site → Import from Git → GitHub → `pravinrajh/nunexa`**
-3. Netlify should read `netlify.toml` (`base = apps/web`)
-4. **Site settings → Environment variables** add:
+1. https://app.netlify.com → **Add new site → Import an existing project**  
+2. GitHub → **`pravinrajh/nunexa`**  
+3. Leave build settings from `netlify.toml` (base `apps/web`)  
+4. **Environment variables:**
 
 | Key | Value |
 |---|---|
-| `DATABASE_URL` | Neon URL (same as above) |
-| `NEXTAUTH_SECRET` | `openssl rand -base64 32` output |
-| `NEXTAUTH_URL` | Your Netlify URL, e.g. `https://something.netlify.app` |
+| `DATABASE_URL` | Neon URL |
+| `NEXTAUTH_SECRET` | output of `openssl rand -base64 32` |
+| `NEXTAUTH_URL` | `https://YOUR-SITE.netlify.app` (set after first URL is known) |
 
-5. Deploy. After first deploy, if URL differs, update `NEXTAUTH_URL` and redeploy.
+5. Deploy → open URL → Sign up  
 
-6. Open the site → Sign up a test user.
-
----
-
-## 4. Limits to expect
-
-- Netlify Free: bandwidth / build minutes / function caps (site pauses if exceeded until next month or upgrade)
-- Cold starts on serverless
-- Worker OCR (P1+) still runs on your Mac until you add Render/Railway free tier for `apps/worker`
+That is the **only** app deploy. No separate backend server to host.
 
 ---
 
-## Why not “only Netlify”?
+## Local (same shape)
 
-Nunexa needs a real Postgres and (later) a long-running Python worker. Netlify hosts the **frontend + API routes**. Neon fills the DB gap for free.
+```bash
+# terminal 1 — one process = frontend + backend API
+cd nunexa/apps/web && npm run dev
+```
+
+Worker optional (P1+ only): see `apps/worker/README.md`.
+
+---
+
+## GitHub
+
+https://github.com/pravinrajh/nunexa  
+Push to `main` → Netlify auto-redeploys (if linked).
