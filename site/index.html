@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Nunexa — Document extraction</title>
+    <meta
+      name="description"
+      content="Extract structured data from invoices, KYC, and business documents. India-first B2C + B2B."
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div class="wrap row">
+        <div class="brand">Nunexa</div>
+        <nav class="nav">
+          <a href="#extract">B2C</a>
+          <a href="#templates">B2B</a>
+          <a href="#status">Status</a>
+          <a
+            class="btn ghost"
+            href="https://github.com/pravinrajh/nunexa"
+            target="_blank"
+            rel="noreferrer"
+            >GitHub</a
+          >
+        </nav>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero wrap">
+        <p class="eyebrow">India-first document extraction</p>
+        <h1>Nunexa</h1>
+        <p class="lead">
+          Upload invoices, KYC, and business docs. Preview text, pick fields,
+          export CSV / Excel / DOC — or call the API from your ERP.
+        </p>
+        <div class="cta">
+          <a class="btn solid" href="#status">Live on GitHub Pages</a>
+          <a class="btn ghost" href="https://github.com/pravinrajh/nunexa"
+            >View source</a
+          >
+        </div>
+      </section>
+
+      <section id="extract" class="wrap cards">
+        <article class="card">
+          <h2>B2C Extract</h2>
+          <p>
+            Upload or camera → preview → selected fields → CSV / Excel / DOC.
+            Guest try + free lifetime quota in the full app.
+          </p>
+        </article>
+        <article id="templates" class="card">
+          <h2>B2B Templates</h2>
+          <p>
+            Multi-template org · API · webhooks · per-template usage. Same
+            extraction engine as B2C.
+          </p>
+        </article>
+        <article class="card">
+          <h2>AI boundary</h2>
+          <p>
+            Classify / OCR never call AI. Only Stage 3 fills fields (Gemini
+            Flash-Lite first, ordered fallback). Secrets stay off the frontend.
+          </p>
+        </article>
+      </section>
+
+      <section id="status" class="wrap status">
+        <h2>Deploy status</h2>
+        <p>
+          This page is the <strong>public site on GitHub Pages</strong> (static
+          only — one URL under github.io).
+        </p>
+        <ul>
+          <li>✅ Brand + product overview (this site)</li>
+          <li>⏳ Full signup / extract app needs a Node host + database (not available on github.io)</li>
+          <li>📦 Code: <a href="https://github.com/pravinrajh/nunexa">pravinrajh/nunexa</a></li>
+        </ul>
+        <p class="note">
+          GitHub Pages cannot run Next.js API routes, Prisma, or the Python
+          worker. Those stay in the repo for local / later host deploy.
+        </p>
+      </section>
+    </main>
+
+    <footer class="wrap foot">
+      <span>Nunexa</span>
+      <span>github.io static site</span>
+    </footer>
+  </body>
+</html>

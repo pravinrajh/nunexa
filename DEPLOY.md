@@ -1,47 +1,38 @@
-# Deploy = ONE Netlify site = ONE URL
+# Deploy — GitHub Pages (github.io)
 
-You open **only** something like:
+**Live URL (after Pages enable):**  
+https://pravinrajh.github.io/nunexa/
 
-`https://nunexa-xxxx.netlify.app`
+One public URL. Static site from the `site/` folder. Deployed by GitHub Actions on every push to `main`.
 
-That is the only website. Frontend + backend API are both inside that one site.
+## What github.io can and cannot do
 
----
-
-## Why Neon was mentioned (not a second deploy)
-
-| | Netlify | Neon |
-|---|---|---|
-| What it is | Your **app** (pages + `/api`) | **Database** only (stores users) |
-| Do you get a second public URL? | **Yes — this is your site** | **No** — you never open Neon as a website |
-| Do you “deploy” the app there? | **Yes — once** | No — only paste a connection string |
-
-Think: Netlify = restaurant (one address). Neon = fridge in the kitchen (customers never go there).
-
-Without any database, **Sign up / Sign in cannot save accounts**. Netlify Free does not include Postgres, so the fridge has to be Neon (free) or similar.
-
----
-
-## What you do (still one app URL)
-
-1. Create **one** Netlify site from GitHub `pravinrajh/nunexa`
-2. Create a free Neon project → copy `DATABASE_URL` (settings only, not a second site)
-3. In Netlify → Environment variables:
-
-| Key | Value |
+| Works on github.io | Does not work on github.io |
 |---|---|
-| `DATABASE_URL` | Neon connection string |
-| `NEXTAUTH_SECRET` | `openssl rand -base64 32` |
-| `NEXTAUTH_URL` | your **single** Netlify URL |
+| Brand / landing / product overview | Next.js `/api` backend |
+| Links to GitHub source | Prisma / Postgres / signup persistence |
+| Free, one URL | Python OCR worker |
 
-4. Deploy once → use that **one** URL
+Full extract app (auth + DB + OCR) still runs **local** from `apps/web` until you add a Node host. github.io is the public face now.
 
----
+## Enable Pages (once)
 
-## Not deployed on Netlify
+If the site 404s after the first Actions run:
 
-- `apps/worker` (Python OCR) — local later. Not a second public URL either.
+1. Repo → **Settings → Pages**
+2. Source: **GitHub Actions**
 
----
+Or via CLI (already attempted in setup):
 
-Repo: https://github.com/pravinrajh/nunexa
+```bash
+gh api repos/pravinrajh/nunexa/pages -X POST -f build_type=workflow
+```
+
+## Local preview
+
+Open `site/index.html` in a browser, or:
+
+```bash
+cd site && python3 -m http.server 8080
+# http://localhost:8080
+```

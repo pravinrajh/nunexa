@@ -6,7 +6,8 @@ India-first · B2C freemium · B2B API
 | | |
 |---|---|
 | GitHub | https://github.com/pravinrajh/nunexa |
-| **One free deploy** | [DEPLOY.md](./DEPLOY.md) — **Netlify only** (+ Neon DB) |
+| **Live site** | https://pravinrajh.github.io/nunexa/ |
+| Deploy | [DEPLOY.md](./DEPLOY.md) — **GitHub Pages** (static `site/`) |
 | Build plan | [BUILD-PLAN.md](./BUILD-PLAN.md) |
 | Specs | [product-spec/](./product-spec/) |
 
@@ -34,4 +35,5 @@ cd apps/web && npm install && npm run dev
 
 ## Deploy
 
-See **[DEPLOY.md](./DEPLOY.md)** — one Netlify site from this GitHub repo.
+**Public URL:** GitHub Pages → https://pravinrajh.github.io/nunexa/  
+Static files in `site/`. Full app (`apps/web`) is for local / later Node host.
