@@ -1,7 +1,5 @@
 """
 Stage 3 field extractors — FROZEN contract (see product-spec/brd/AI-EXTRACTION-LOCKED.md).
-
-Only the worker reads provider secrets and calls AI APIs.
 """
 
 from __future__ import annotations
@@ -50,7 +48,6 @@ class FallbackChain:
         fields: list[FieldDef],
         instruction: str | None = None,
     ) -> tuple[ExtractResult, bool]:
-        """Returns (result, used_fallback). Raises if every provider fails."""
         last_error: Exception | None = None
         for i, extractor in enumerate(self.extractors):
             try:
@@ -58,7 +55,7 @@ class FallbackChain:
                 if not result.data:
                     raise ValueError(f"{extractor.provider}: empty JSON")
                 return result, i > 0
-            except Exception as e:  # noqa: BLE001 — switch on any provider failure
+            except Exception as e:  # noqa: BLE001
                 last_error = e
                 continue
         raise RuntimeError(f"All extractors failed: {last_error}")

@@ -108,19 +108,19 @@ OCRia-style Stage 0 + 1 in `apps/worker`.
 ## P2 — B2C MVP
 
 ### Tasks
-1. [ ] Auto-detect fields from preview/blocks
-2. [ ] Checklist UI + custom field + attempt log
-3. [ ] LLM extract selected fields (Flash-Lite)
-4. [ ] Export JSON/CSV/XLSX/DOCX
-5. [ ] Guest 1 job; auth 7 lifetime counter
-6. [ ] Delete original after success; history list
-7. [ ] Camera capture input
-8. [ ] Confidence badges
+1. [x] Auto-detect fields from preview/blocks (heuristics, no AI)
+2. [x] Checklist UI + custom field + attempt log
+3. [x] Stage 3 extract — Gemini Flash-Lite first, ordered fallback (`heuristic` if no key)
+4. [x] Export JSON / CSV / XLSX / DOC
+5. [x] Guest 1 job; auth 7 lifetime counter (`freeJobsUsed`)
+6. [x] Delete original after extract; history list
+7. [x] Camera capture input (`capture="environment"`)
+8. [x] Confidence badges
 
 ### Acceptance
-- [ ] Guest blocked on 2nd try without signup
-- [ ] 8th auth job blocked (paywall stub OK)
-- [ ] CSV columns = selected fields only
+- [x] Guest blocked on 2nd try (GUEST_QUOTA_EXCEEDED)
+- [x] 8th auth job blocked (QUOTA_EXCEEDED / 402)
+- [x] CSV/XLSX from selected extracted fields only
 
 ---
 

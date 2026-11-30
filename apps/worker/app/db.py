@@ -14,7 +14,6 @@ def database_url() -> str:
     url = os.environ.get("DATABASE_URL")
     if not url:
         raise RuntimeError("DATABASE_URL is not set")
-    # Prisma uses ?schema=public — strip for psycopg
     if "?" in url:
         base, _ = url.split("?", 1)
         return base
@@ -53,17 +52,38 @@ def claim_next_queued() -> dict[str, Any] | None:
         return dict(row) if row else None
 
 
-def claim_job(job_id: str) -> dict[str, Any] | None:
-    """Atomically take a queued job. Returns None if already claimed/finished."""
+def claim_next_extract() -> dict[str, Any] | None:
     with connect() as conn:
         row = conn.execute(
             """
             UPDATE "Job"
-            SET status = 'processing', stage = 'classifying'
-            WHERE id = %s AND status = 'queued'
+            SET status = 'extracting', stage = 'extracting'
+            WHERE id = (
+              SELECT id FROM "Job"
+              WHERE status = 'queued_extract'
+              ORDER BY "createdAt" ASC
+              FOR UPDATE SKIP LOCKED
+              LIMIT 1
+            )
+            RETURNING *
+            """
+        ).fetchone()
+        conn.commit()
+        return dict(row) if row else None
+
+
+def claim_job(job_id: str, from_status: str = "queued") -> dict[str, Any] | None:
+    to_status = "extracting" if from_status == "queued_extract" else "processing"
+    to_stage = "extracting" if from_status == "queued_extract" else "classifying"
+    with connect() as conn:
+        row = conn.execute(
+            f"""
+            UPDATE "Job"
+            SET status = %s, stage = %s
+            WHERE id = %s AND status = %s
             RETURNING *
             """,
-            (job_id,),
+            (to_status, to_stage, job_id, from_status),
         ).fetchone()
         conn.commit()
         return dict(row) if row else None

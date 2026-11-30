@@ -2,6 +2,13 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/backend/db'
 import { requireSession } from '@/backend/session'
 import { assertAllowedFile, saveUpload } from '@/backend/storage'
+import {
+  assertAuthQuota,
+  assertGuestQuota,
+  bumpAuthQuota,
+  bumpGuestQuota,
+  FREE_LIFETIME,
+} from '@/backend/quota'
 
 export async function GET() {
   const session = await requireSession()
@@ -12,7 +19,7 @@ export async function GET() {
   const jobs = await db.job.findMany({
     where: { organizationId: session.user.organizationId },
     orderBy: { createdAt: 'desc' },
-    take: 20,
+    take: 30,
     select: {
       id: true,
       fileName: true,
@@ -22,18 +29,40 @@ export async function GET() {
       createdAt: true,
       completedAt: true,
       errorCode: true,
+      llmModelUsed: true,
     },
   })
-  return NextResponse.json({ jobs })
+
+  const user = await db.user.findUnique({ where: { id: session.user.id } })
+  return NextResponse.json({
+    jobs,
+    quota: {
+      free_used: user?.freeJobsUsed ?? 0,
+      free_limit: FREE_LIFETIME,
+    },
+  })
 }
 
 export async function POST(req: NextRequest) {
   const session = await requireSession()
-  if (!session) {
-    return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Sign in required' } }, { status: 401 })
-  }
 
   try {
+    let organizationId: string | undefined = session?.user?.organizationId
+    let userId: string | undefined = session?.user?.id
+    let guestSessionId: string | undefined
+
+    if (session?.user?.id) {
+      await assertAuthQuota(session.user.id)
+    } else {
+      const guest = await assertGuestQuota()
+      guestSessionId = guest.id
+      let pool = await db.organization.findFirst({ where: { name: 'Guest Pool' } })
+      if (!pool) {
+        pool = await db.organization.create({ data: { name: 'Guest Pool', status: 'active' } })
+      }
+      organizationId = pool.id
+    }
+
     const form = await req.formData()
     const file = form.get('file')
     if (!file || !(file instanceof File)) {
@@ -42,13 +71,13 @@ export async function POST(req: NextRequest) {
 
     const mimeType = file.type || 'application/octet-stream'
     assertAllowedFile(mimeType, file.size)
-
     const buffer = Buffer.from(await file.arrayBuffer())
 
     const job = await db.job.create({
       data: {
-        organizationId: session.user.organizationId!,
-        userId: session.user.id,
+        organizationId: organizationId!,
+        userId: userId ?? null,
+        guestSessionId: guestSessionId ?? null,
         channel: 'b2c',
         mode: 'selected_fields',
         fileName: file.name,
@@ -61,30 +90,29 @@ export async function POST(req: NextRequest) {
     })
 
     const storageKey = await saveUpload(job.id, file.name, buffer)
-    await db.job.update({
-      where: { id: job.id },
-      data: { storageKey },
-    })
+    await db.job.update({ where: { id: job.id }, data: { storageKey } })
 
-    // Kick worker (best-effort; worker also polls)
+    if (userId) await bumpAuthQuota(userId)
+    if (guestSessionId) await bumpGuestQuota(guestSessionId)
+
     const workerUrl = process.env.WORKER_URL ?? 'http://localhost:8000'
     fetch(`${workerUrl}/jobs/${job.id}/process`, { method: 'POST' }).catch(() => {})
 
     return NextResponse.json(
-      {
-        job_id: job.id,
-        status: 'queued',
-        status_url: `/api/jobs/${job.id}`,
-      },
+      { job_id: job.id, status: 'queued', status_url: `/api/jobs/${job.id}` },
       { status: 202 },
     )
   } catch (e) {
     const err = e as Error & { code?: string }
     const code = err.code ?? 'INTERNAL'
-    const status = code === 'FILE_TOO_LARGE' ? 413 : code === 'UNSUPPORTED_TYPE' ? 400 : 500
-    return NextResponse.json(
-      { error: { code, message: err.message ?? 'Upload failed' } },
-      { status },
-    )
+    const status =
+      code === 'FILE_TOO_LARGE'
+        ? 413
+        : code === 'UNSUPPORTED_TYPE'
+          ? 400
+          : code === 'QUOTA_EXCEEDED' || code === 'GUEST_QUOTA_EXCEEDED'
+            ? 402
+            : 500
+    return NextResponse.json({ error: { code, message: err.message ?? 'Upload failed' } }, { status })
   }
 }

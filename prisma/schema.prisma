@@ -112,7 +112,10 @@ model Job {
   confidenceJson   String?
   ocrEngine        String?
   llmModelUsed     String?
+  llmTokensIn      Int?
+  llmTokensOut     Int?
   usedFallback     Boolean   @default(false)
+  customFieldAttemptsJson String?
   errorMessage     String?
   errorCode        String?
   originalDeletedAt DateTime?

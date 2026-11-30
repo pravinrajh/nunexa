@@ -7,5 +7,7 @@ pymupdf==1.25.3
 Pillow==11.1.0
 psycopg[binary]==3.2.4
 python-dotenv==1.0.1
+google-generativeai==0.8.4
 # Optional OCR (install system tesseract for best results):
 pytesseract==0.3.13
+
