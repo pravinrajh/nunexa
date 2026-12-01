@@ -42,6 +42,14 @@ export async function POST(req: NextRequest) {
         jobId: job.id,
         billablePages: job.billablePages ?? job.pageCount ?? 1,
         modelUsed: job.llmModelUsed,
+        usedFallback: job.usedFallback,
+        tierMixJson: JSON.stringify({
+          model_used: job.llmModelUsed,
+          used_fallback: job.usedFallback,
+          tokens_in: job.llmTokensIn,
+          tokens_out: job.llmTokensOut,
+          channel: job.channel,
+        }),
       })
     }
   }

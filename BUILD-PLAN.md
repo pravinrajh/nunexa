@@ -158,14 +158,14 @@ OCRia-style Stage 0 + 1 in `apps/worker`.
 ## P5 — Billing (still local / test keys)
 
 ### Tasks
-1. [ ] PlanLimit enforcement
-2. [ ] Razorpay test mode
-3. [ ] Billable pages from classification
-4. [ ] Fallback model chain + cost log
+1. [x] PlanLimit enforcement (guest/free/paid pages)
+2. [x] Razorpay test mode (+ local simulate when keys absent)
+3. [x] Billable pages from classification (camera 1.5×)
+4. [x] Fallback model chain + cost log (`UsageLedger.costInrEstimate` / `tierMixJson`)
 
 ### Acceptance
-- [ ] Free exhausted → checkout test path
-- [ ] Ledger matches usage
+- [x] Free exhausted → checkout test path (Settings → Billing)
+- [x] Ledger matches usage (`scripts/smoke_p5_billing.py`)
 
 ---
 

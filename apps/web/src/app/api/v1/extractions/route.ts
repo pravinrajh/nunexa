@@ -3,6 +3,7 @@ import { requireApiAuth, jsonError } from '@/backend/api-auth'
 import { db } from '@/backend/db'
 import { assertAllowedFile, saveUpload } from '@/backend/storage'
 import { serializeExtraction } from '@/backend/jobs-public'
+import { assertApiQuota } from '@/backend/quota'
 
 function parsePreferWait(req: NextRequest): number {
   const prefer = req.headers.get('prefer') || ''
@@ -29,6 +30,8 @@ export async function POST(req: NextRequest) {
   const userId = result.auth.kind === 'session' ? result.auth.userId : null
 
   try {
+    await assertApiQuota(orgId)
+
     const form = await req.formData()
     const file = form.get('file')
     if (!file || !(file instanceof File)) {
@@ -122,11 +125,20 @@ export async function POST(req: NextRequest) {
       { status: 202 },
     )
   } catch (e) {
-    const err = e as Error & { code?: string }
+    const err = e as Error & { code?: string; checkout?: boolean }
     const code = err.code ?? 'INTERNAL'
     const status =
-      code === 'FILE_TOO_LARGE' ? 413 : code === 'UNSUPPORTED_TYPE' ? 400 : 500
-    return jsonError(code, err.message ?? 'Upload failed', status)
+      code === 'FILE_TOO_LARGE'
+        ? 413
+        : code === 'UNSUPPORTED_TYPE'
+          ? 400
+          : code === 'QUOTA_EXCEEDED'
+            ? 402
+            : 500
+    return NextResponse.json(
+      { error: { code, message: err.message ?? 'Upload failed', checkout: Boolean(err.checkout) } },
+      { status },
+    )
   }
 }
 

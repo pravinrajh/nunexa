@@ -281,7 +281,7 @@ def health():
     return {
         "ok": True,
         "service": "nunexa-worker",
-        "phase": "P4",
+        "phase": "P5",
         "gemini": bool(os.environ.get("GEMINI_API_KEY")),
         "upload_dir": os.environ.get("LOCAL_UPLOAD_DIR"),
         "database": bool(os.environ.get("DATABASE_URL")),
@@ -304,4 +304,4 @@ def process_job(job_id: str, background: BackgroundTasks):
 
 @app.get("/")
 def root():
-    return {"product": "Nunexa", "phase": "P4"}
+    return {"product": "Nunexa", "phase": "P5"}

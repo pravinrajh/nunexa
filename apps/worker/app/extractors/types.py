@@ -47,15 +47,32 @@ class FallbackChain:
         text: str,
         fields: list[FieldDef],
         instruction: str | None = None,
-    ) -> tuple[ExtractResult, bool]:
+    ) -> tuple[ExtractResult, bool, list[dict[str, Any]]]:
         last_error: Exception | None = None
+        attempts: list[dict[str, Any]] = []
         for i, extractor in enumerate(self.extractors):
             try:
                 result = await extractor.extract(text, fields, instruction)
                 if not result.data:
                     raise ValueError(f"{extractor.provider}: empty JSON")
-                return result, i > 0
+                attempts.append(
+                    {
+                        "provider": result.provider,
+                        "model": result.model,
+                        "ok": True,
+                        "tokens_in": result.tokens_in,
+                        "tokens_out": result.tokens_out,
+                    }
+                )
+                return result, i > 0, attempts
             except Exception as e:  # noqa: BLE001
                 last_error = e
+                attempts.append(
+                    {
+                        "provider": getattr(extractor, "provider", "?"),
+                        "ok": False,
+                        "error": str(e)[:200],
+                    }
+                )
                 continue
         raise RuntimeError(f"All extractors failed: {last_error}")

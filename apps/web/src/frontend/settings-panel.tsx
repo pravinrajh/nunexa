@@ -28,15 +28,35 @@ export function SettingsPanel({ email }: { email?: string | null }) {
   const [hookUrl, setHookUrl] = useState('https://webhook.site/your-uuid')
   const [revealedSecret, setRevealedSecret] = useState<string | null>(null)
   const [usage, setUsage] = useState<unknown>(null)
+  const [billing, setBilling] = useState<{
+    quota?: {
+      plan_code: string
+      mode: string
+      free_used?: number
+      free_limit?: number
+      pages_remaining?: number
+      checkout_required?: boolean
+    }
+    subscription?: {
+      plan_code: string
+      plan_name: string
+      pages_remaining: number
+      period_end: string | null
+    } | null
+    plans?: Array<{ code: string; name: string; price_inr: number; pages_granted: number }>
+    ledger?: { jobs: number; billable_pages: number; cost_inr_estimate: number }
+    test_mode?: boolean
+  } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
   const load = useCallback(async () => {
     setError(null)
-    const [k, w, u] = await Promise.all([
+    const [k, w, u, b] = await Promise.all([
       fetch('/api/v1/api-keys'),
       fetch('/api/v1/webhooks'),
       fetch('/api/v1/usage'),
+      fetch('/api/billing/status'),
     ])
     if (k.ok) {
       const data = await k.json()
@@ -49,6 +69,9 @@ export function SettingsPanel({ email }: { email?: string | null }) {
     if (u.ok) {
       const data = await u.json()
       setUsage(data.usage)
+    }
+    if (b.ok) {
+      setBilling(await b.json())
     }
   }, [])
 
@@ -127,15 +150,133 @@ export function SettingsPanel({ email }: { email?: string | null }) {
     }
   }
 
+  async function buyPlan(planCode: string) {
+    setBusy(true)
+    setError(null)
+    try {
+      const res = await fetch('/api/billing/checkout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ plan_code: planCode }),
+      })
+      const data = await res.json()
+      if (!res.ok) {
+        setError(data?.error?.message ?? 'Checkout failed')
+        return
+      }
+      const checkout = data.checkout
+      if (checkout.test_mode || !checkout.key_id) {
+        const conf = await fetch('/api/billing/confirm', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ order_id: checkout.order_id }),
+        })
+        const confData = await conf.json()
+        if (!conf.ok) {
+          setError(confData?.error?.message ?? 'Test confirm failed')
+          return
+        }
+        await load()
+        return
+      }
+      // Real Razorpay Checkout.js path
+      const script = document.createElement('script')
+      script.src = 'https://checkout.razorpay.com/v1/checkout.js'
+      script.onload = () => {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const Razorpay = (window as any).Razorpay
+        const rzp = new Razorpay({
+          key: checkout.key_id,
+          amount: checkout.amount_paise,
+          currency: checkout.currency,
+          order_id: checkout.order_id,
+          name: 'Nunexa',
+          description: `${checkout.plan_name} — ${checkout.pages_granted} pages`,
+          handler: async (response: {
+            razorpay_order_id: string
+            razorpay_payment_id: string
+            razorpay_signature: string
+          }) => {
+            await fetch('/api/billing/confirm', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                order_id: response.razorpay_order_id,
+                payment_id: response.razorpay_payment_id,
+                signature: response.razorpay_signature,
+              }),
+            })
+            await load()
+          },
+        })
+        rzp.open()
+      }
+      document.body.appendChild(script)
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <div className="space-y-4">
       <div className="rounded-xl border border-zinc-200 bg-white p-6">
         <h2 className="text-lg font-medium">Settings</h2>
         <p className="mt-1 text-sm text-zinc-600">
-          Signed in as {email}. Manage API keys, webhooks, and usage for the public{' '}
-          <code className="rounded bg-zinc-100 px-1 text-xs">/api/v1</code> API.
+          Signed in as {email}. Manage billing, API keys, webhooks, and usage for{' '}
+          <code className="rounded bg-zinc-100 px-1 text-xs">/api/v1</code>.
         </p>
         {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
+      </div>
+
+      <div className="rounded-xl border border-zinc-200 bg-white p-6 space-y-3">
+        <h3 className="font-medium">Billing</h3>
+        {billing?.test_mode && (
+          <p className="text-xs text-amber-700">
+            Test mode (no Razorpay keys) — Buy activates pages instantly for local QA.
+          </p>
+        )}
+        {billing?.quota && (
+          <p className="text-sm text-zinc-600">
+            Plan <code className="rounded bg-zinc-100 px-1">{billing.quota.plan_code}</code>
+            {billing.quota.mode === 'paid_pages' && (
+              <> · {billing.quota.pages_remaining} pages left</>
+            )}
+            {billing.quota.mode === 'free_lifetime' && (
+              <>
+                {' '}
+                · free {billing.quota.free_used}/{billing.quota.free_limit}
+                {billing.quota.checkout_required ? ' · upgrade required' : ''}
+              </>
+            )}
+          </p>
+        )}
+        {billing?.subscription && (
+          <p className="text-sm text-zinc-600">
+            Active {billing.subscription.plan_name}: {billing.subscription.pages_remaining} pages
+            {billing.subscription.period_end
+              ? ` · until ${new Date(billing.subscription.period_end).toLocaleDateString()}`
+              : ''}
+          </p>
+        )}
+        {billing?.ledger && (
+          <p className="text-xs text-zinc-500">
+            Ledger: {billing.ledger.jobs} jobs · {billing.ledger.billable_pages} pages · ≈ ₹
+            {Number(billing.ledger.cost_inr_estimate).toFixed(2)} estimated cost
+          </p>
+        )}
+        <div className="flex flex-wrap gap-2">
+          {(billing?.plans ?? []).map((p) => (
+            <button
+              key={p.code}
+              type="button"
+              disabled={busy}
+              onClick={() => buyPlan(p.code)}
+              className="rounded-md border border-zinc-200 px-3 py-2 text-sm hover:bg-zinc-50 disabled:opacity-60"
+            >
+              Buy {p.name} — ₹{p.price_inr} / {p.pages_granted} pages
+            </button>
+          ))}
+        </div>
       </div>
 
       <div className="rounded-xl border border-zinc-200 bg-white p-6 space-y-3">

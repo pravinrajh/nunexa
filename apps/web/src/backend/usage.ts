@@ -1,4 +1,5 @@
 import { db } from '@/backend/db'
+import { consumePages, estimateCostInr } from '@/backend/billing'
 
 export async function recordUsage(opts: {
   organizationId: string
@@ -8,19 +9,34 @@ export async function recordUsage(opts: {
   billablePages?: number | null
   modelUsed?: string | null
   tierMixJson?: string | null
+  usedFallback?: boolean
 }) {
-  return db.usageLedger.create({
+  const pages = opts.billablePages ?? 1
+  const cost = estimateCostInr(opts.modelUsed, pages)
+  const tier =
+    opts.tierMixJson ??
+    JSON.stringify({
+      model_used: opts.modelUsed,
+      used_fallback: Boolean(opts.usedFallback),
+      billable_pages: pages,
+      cost_inr_estimate: cost,
+    })
+
+  const row = await db.usageLedger.create({
     data: {
       organizationId: opts.organizationId,
       userId: opts.userId ?? null,
       templateId: opts.templateId ?? null,
       jobId: opts.jobId,
-      billablePages: opts.billablePages ?? 1,
+      billablePages: pages,
       modelUsed: opts.modelUsed ?? null,
-      tierMixJson: opts.tierMixJson ?? null,
-      costInrEstimate: null,
+      tierMixJson: tier,
+      costInrEstimate: cost,
     },
   })
+
+  await consumePages(opts.organizationId, pages)
+  return row
 }
 
 export async function usageByTemplate(
@@ -41,7 +57,7 @@ export async function usageByTemplate(
   const rows = await db.usageLedger.findMany({ where, orderBy: { createdAt: 'desc' }, take: 5000 })
   const byTemplate = new Map<
     string,
-    { template_id: string | null; jobs: number; billable_pages: number }
+    { template_id: string | null; jobs: number; billable_pages: number; cost_inr: number }
   >()
   for (const r of rows) {
     const key = r.templateId ?? '_none'
@@ -49,9 +65,11 @@ export async function usageByTemplate(
       template_id: r.templateId,
       jobs: 0,
       billable_pages: 0,
+      cost_inr: 0,
     }
     cur.jobs += 1
     cur.billable_pages += r.billablePages
+    cur.cost_inr += r.costInrEstimate ?? 0
     byTemplate.set(key, cur)
   }
   return {
@@ -59,6 +77,9 @@ export async function usageByTemplate(
     to: to?.toISOString() ?? null,
     total_jobs: rows.length,
     total_billable_pages: rows.reduce((a, r) => a + r.billablePages, 0),
+    total_cost_inr_estimate: Number(
+      rows.reduce((a, r) => a + (r.costInrEstimate ?? 0), 0).toFixed(4),
+    ),
     by_template: [...byTemplate.values()],
   }
 }

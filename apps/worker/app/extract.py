@@ -91,11 +91,12 @@ async def run_extraction(
                 "llm_model_used": "rules:regex-v1",
                 "fingerprint": fingerprint,
                 "used_rules": True,
+                "chain_attempts": [],
             }
 
     # --- AI / heuristic chain ---
     chain = build_chain()
-    result, used_fallback = await chain.extract(
+    result, used_fallback, chain_attempts = await chain.extract(
         text,
         fields,
         instruction=(
@@ -142,4 +143,5 @@ async def run_extraction(
         "llm_model_used": f"{result.provider}:{result.model}",
         "fingerprint": fingerprint,
         "used_rules": False,
+        "chain_attempts": chain_attempts,
     }

@@ -7,7 +7,7 @@ import {
   assertGuestQuota,
   bumpAuthQuota,
   bumpGuestQuota,
-  FREE_LIFETIME,
+  getOrgQuotaSnapshot,
 } from '@/backend/quota'
 
 export async function GET() {
@@ -33,12 +33,16 @@ export async function GET() {
     },
   })
 
-  const user = await db.user.findUnique({ where: { id: session.user.id } })
+  const quota = await getOrgQuotaSnapshot(session.user.organizationId, session.user.id)
   return NextResponse.json({
     jobs,
     quota: {
-      free_used: user?.freeJobsUsed ?? 0,
-      free_limit: FREE_LIFETIME,
+      free_used: quota.free_used ?? 0,
+      free_limit: quota.free_limit ?? 7,
+      plan_code: quota.plan_code,
+      mode: quota.mode,
+      pages_remaining: quota.pages_remaining,
+      checkout_required: quota.checkout_required,
     },
   })
 }
@@ -52,7 +56,7 @@ export async function POST(req: NextRequest) {
     let guestSessionId: string | undefined
 
     if (session?.user?.id) {
-      await assertAuthQuota(session.user.id)
+      await assertAuthQuota(session.user.id, session.user.organizationId)
     } else {
       const guest = await assertGuestQuota()
       guestSessionId = guest.id
@@ -111,7 +115,7 @@ export async function POST(req: NextRequest) {
     const storageKey = await saveUpload(job.id, file.name, buffer)
     await db.job.update({ where: { id: job.id }, data: { storageKey } })
 
-    if (userId) await bumpAuthQuota(userId)
+    if (userId) await bumpAuthQuota(userId, organizationId)
     if (guestSessionId) await bumpGuestQuota(guestSessionId)
 
     const workerUrl = process.env.WORKER_URL ?? 'http://localhost:8000'
@@ -132,6 +136,15 @@ export async function POST(req: NextRequest) {
           : code === 'QUOTA_EXCEEDED' || code === 'GUEST_QUOTA_EXCEEDED'
             ? 402
             : 500
-    return NextResponse.json({ error: { code, message: err.message ?? 'Upload failed' } }, { status })
+    return NextResponse.json(
+      {
+        error: {
+          code,
+          message: err.message ?? 'Upload failed',
+          checkout: Boolean((err as Error & { checkout?: boolean }).checkout),
+        },
+      },
+      { status },
+    )
   }
 }

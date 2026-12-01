@@ -5,6 +5,7 @@ No AI calls — matches AI-EXTRACTION-LOCKED.md boundary.
 
 from __future__ import annotations
 
+import math
 import os
 import time
 from pathlib import Path
@@ -70,11 +71,16 @@ def classify_and_parse(path: Path, mime_type: str) -> dict[str, Any]:
             ],
         }
         md = f"# Image OCR\n\n{text}" if text else "# Image OCR\n\n_(empty)_"
+        # Camera / photo uploads bill at 1.5× (ceil) per PlanLimit.cameraPageMultiplier
+        mult = 1.5 if classification["source_type"] == "camera_capture" else 1.0
+        billable = max(1, int(math.ceil(1 * mult)))
+        classification["billable_pages"] = billable
+        classification["camera_page_multiplier"] = mult
         return {
             "classification": classification,
             "preview_markdown": md,
             "page_count": 1,
-            "billable_pages": 1,
+            "billable_pages": billable,
             "ocr_engine": engine,
             "total_processing_ms": int((time.time() - started) * 1000),
         }
@@ -154,11 +160,13 @@ def classify_and_parse(path: Path, mime_type: str) -> dict[str, Any]:
     }
 
     doc.close()
+    billable = len(pages_out)
+    classification["billable_pages"] = billable
     return {
         "classification": classification,
         "preview_markdown": "\n\n".join(markdown_parts),
         "page_count": len(pages_out),
-        "billable_pages": len(pages_out),
+        "billable_pages": billable,
         "ocr_engine": engine_used if (any_ocr or ocr_pages) else "pymupdf",
         "total_processing_ms": int((time.time() - started) * 1000),
     }

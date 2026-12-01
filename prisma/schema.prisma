@@ -19,12 +19,13 @@ model Organization {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
-  members   OrganizationMember[]
-  templates Template[]
-  jobs      Job[]
-  apiKeys   ApiKey[]
-  webhooks  Webhook[]
-  auditLogs AuditLog[]
+  members       OrganizationMember[]
+  templates     Template[]
+  jobs          Job[]
+  apiKeys       ApiKey[]
+  webhooks      Webhook[]
+  auditLogs     AuditLog[]
+  subscriptions Subscription[]
 }
 
 model User {
@@ -219,4 +220,48 @@ model UsageLedger {
   @@index([organizationId, createdAt])
   @@index([templateId, createdAt])
   @@index([jobId])
+}
+
+model Plan {
+  id        String   @id @default(cuid())
+  code      String   @unique // guest | free | starter | pro | b2b
+  name      String
+  createdAt DateTime @default(now())
+
+  limits        PlanLimit?
+  subscriptions Subscription[]
+}
+
+model PlanLimit {
+  id                   String  @id @default(cuid())
+  planId               String  @unique
+  maxPagesPerJob       Int     @default(10)
+  maxFileBytes         Int     @default(10485760)
+  maxJobsLifetime       Int? // null = unlimited lifetime jobs
+  maxPagesMonth        Int? // null = use lifetime jobs instead
+  cameraPageMultiplier Float   @default(1.5)
+  priceInrPaise        Int     @default(0) // checkout amount for paid packs
+  pagesGranted         Int     @default(0) // pages added on purchase
+
+  plan Plan @relation(fields: [planId], references: [id], onDelete: Cascade)
+}
+
+model Subscription {
+  id                 String    @id @default(cuid())
+  organizationId     String
+  planId             String
+  status             String    @default("active") // active | past_due | canceled | pending
+  razorpayOrderId    String?
+  razorpayPaymentId  String?
+  razorpaySignature  String?
+  currentPeriodEnd   DateTime?
+  pagesRemainingMonth Int      @default(0)
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  plan         Plan         @relation(fields: [planId], references: [id])
+
+  @@index([organizationId])
+  @@index([razorpayOrderId])
 }

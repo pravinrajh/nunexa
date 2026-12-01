@@ -52,7 +52,14 @@ export function ExtractPanel() {
   const [selected, setSelected] = useState<Record<string, boolean>>({})
   const [customInput, setCustomInput] = useState('')
   const [customList, setCustomList] = useState<string[]>([])
-  const [quota, setQuota] = useState<{ free_used: number; free_limit: number } | null>(null)
+  const [quota, setQuota] = useState<{
+    free_used: number
+    free_limit: number
+    checkout_required?: boolean
+    pages_remaining?: number
+    mode?: string
+    plan_code?: string
+  } | null>(null)
   const [history, setHistory] = useState<Array<{ id: string; fileName: string; status: string }>>([])
   const [templates, setTemplates] = useState<Array<{ id: string; name: string; document_type: string; fields: DetectedField[] }>>([])
   const [templateId, setTemplateId] = useState('')
@@ -132,7 +139,12 @@ export function ExtractPanel() {
       const res = await fetch('/api/jobs', { method: 'POST', body })
       const data = await res.json()
       if (!res.ok) {
-        setError(data?.error?.message ?? 'Upload failed')
+        const msg = data?.error?.message ?? 'Upload failed'
+        setError(
+          data?.error?.checkout
+            ? `${msg} Open Settings → Billing to buy a page pack (test mode works without Razorpay keys).`
+            : msg,
+        )
         setBusy(false)
         return
       }
@@ -193,7 +205,10 @@ export function ExtractPanel() {
           </div>
           {quota && (
             <p className="text-xs text-zinc-500">
-              Free used {quota.free_used}/{quota.free_limit}
+              {quota.mode === 'paid_pages'
+                ? `${quota.plan_code}: ${quota.pages_remaining} pages left`
+                : `Free used ${quota.free_used}/${quota.free_limit}`}
+              {quota.checkout_required ? ' · upgrade needed' : ''}
             </p>
           )}
         </div>
