@@ -51,22 +51,36 @@ def classify_and_parse(path: Path, mime_type: str) -> dict[str, Any]:
     is_image = mime_type.startswith("image/") or suffix in {".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff"}
 
     if is_image:
+        from .image_preprocess import detect_handwriting_hint, preprocess_image_bytes
+
         data = path.read_bytes()
+        data, prep_meta = preprocess_image_bytes(data)
         text, engine = _ocr_image_bytes(data)
+        handwriting = detect_handwriting_hint(text)
+        tier = "T2" if handwriting else "T1"
+        reasons = ["scanned"]
+        if handwriting:
+            reasons.append("possible_handwriting")
+        if prep_meta.get("deskew_degrees"):
+            reasons.append("deskewed")
         classification = {
             "source_type": "camera_capture" if "camera" in path.name.lower() else "image_upload",
             "doc_type": "unknown",
             "doc_type_confidence": 0.0,
             "page_count": 1,
             "ocr_page_count": 1,
-            "classifier_version": "p1-pymupdf-1.0",
+            "classifier_version": "p6-camera-1.0",
+            "preprocess": prep_meta,
+            "handwriting_suspected": handwriting,
             "pages": [
                 {
                     "page_number": 1,
                     "needs_ocr": True,
-                    "reasons": ["scanned"],
-                    "layout": {"column_count": 1, "is_complex": False, "reasons": []},
-                    "pipeline_tier": "T1",
+                    "reasons": reasons,
+                    "layout": {"column_count": 1, "is_complex": handwriting, "reasons": reasons},
+                    # Handwriting escalates T2 — never claim high confidence silently
+                    "pipeline_tier": tier,
+                    "max_confidence_cap": 0.65 if handwriting else 0.95,
                 }
             ],
         }

@@ -1,0 +1,9 @@
+{
+  "doc_type": "kyc",
+  "header": {
+    "full_name": "RAHUL SHARMA",
+    "id_type": "PAN",
+    "id_number": "ABCDE1234F",
+    "dob": "12/08/1990"
+  }
+}

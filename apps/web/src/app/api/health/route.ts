@@ -7,7 +7,7 @@ export async function GET() {
     return NextResponse.json({
       ok: true,
       service: 'nunexa-web',
-      phase: 'P5',
+      phase: 'P6',
       database: 'up',
     })
   } catch (e) {

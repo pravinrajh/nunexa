@@ -193,12 +193,24 @@ def _process_extract(job: dict) -> None:
             )
         )
 
+        confidence = dict(result["confidence"] or {})
+        # Cap confidence when classification flagged handwriting (never silent high confidence)
+        try:
+            classification = json.loads(job.get("classificationJson") or "{}")
+            pages = classification.get("pages") or []
+            caps = [p.get("max_confidence_cap") for p in pages if p.get("max_confidence_cap") is not None]
+            if classification.get("handwriting_suspected") or caps:
+                cap = min(caps) if caps else 0.65
+                confidence = {k: min(float(v), cap) for k, v in confidence.items()}
+        except (json.JSONDecodeError, TypeError, ValueError):
+            pass
+
         db.update_job(
             job_id,
             status="completed",
             stage="done",
             extractedJson=json.dumps(result["extracted"]),
-            confidenceJson=json.dumps(result["confidence"]),
+            confidenceJson=json.dumps(confidence),
             customFieldAttemptsJson=json.dumps(result["custom_attempts"]),
             llmModelUsed=result["llm_model_used"],
             llmTokensIn=result["tokens_in"],
@@ -273,7 +285,7 @@ async def lifespan(app: FastAPI):
     await task
 
 
-app = FastAPI(title="Nunexa Worker", version="0.5.0", lifespan=lifespan)
+app = FastAPI(title="Nunexa Worker", version="0.6.0", lifespan=lifespan)
 
 
 @app.get("/health")
@@ -281,7 +293,7 @@ def health():
     return {
         "ok": True,
         "service": "nunexa-worker",
-        "phase": "P5",
+        "phase": "P6",
         "gemini": bool(os.environ.get("GEMINI_API_KEY")),
         "upload_dir": os.environ.get("LOCAL_UPLOAD_DIR"),
         "database": bool(os.environ.get("DATABASE_URL")),
@@ -304,4 +316,4 @@ def process_job(job_id: str, background: BackgroundTasks):
 
 @app.get("/")
 def root():
-    return {"product": "Nunexa", "phase": "P5"}
+    return {"product": "Nunexa", "phase": "P6"}

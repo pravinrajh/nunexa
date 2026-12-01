@@ -77,9 +77,8 @@ export async function POST(req: NextRequest) {
     const webhookOverride =
       typeof form.get('webhook_url') === 'string' ? String(form.get('webhook_url')).trim() : ''
 
-    const mimeType = file.type || 'application/octet-stream'
-    assertAllowedFile(mimeType, file.size)
     const buffer = Buffer.from(await file.arrayBuffer())
+    const mimeType = assertAllowedFile(file.type || 'application/octet-stream', file.size, buffer)
 
     const job = await db.job.create({
       data: {

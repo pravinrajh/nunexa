@@ -15,6 +15,8 @@ One public URL. Static site from the `site/` folder. Deployed by GitHub Actions 
 
 Full extract app (auth + DB + OCR) still runs **local** from `apps/web` until you add a Node host. github.io is the public face now.
 
+**After P6:** follow [`docs/HOST-CHECKLIST.md`](./docs/HOST-CHECKLIST.md) before buying domain / Postgres / object storage.
+
 ## Enable Pages (once)
 
 If the site 404s after the first Actions run:

@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "notes": "Synthetic redacted India golden set for local metrics. No real PII.",
+  "cases": [
+    {
+      "id": "gst_invoice_01",
+      "file": "gst_invoice_01.txt",
+      "expected": "gst_invoice_01.expected.json",
+      "rules_profile": "invoice"
+    },
+    {
+      "id": "po_01",
+      "file": "po_01.txt",
+      "expected": "po_01.expected.json",
+      "rules_profile": "po"
+    },
+    {
+      "id": "kyc_pan_01",
+      "file": "kyc_pan_01.txt",
+      "expected": "kyc_pan_01.expected.json",
+      "rules_profile": "kyc"
+    }
+  ]
+}

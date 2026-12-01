@@ -91,9 +91,8 @@ export async function POST(req: NextRequest) {
       templateId = tmpl.id
     }
 
-    const mimeType = file.type || 'application/octet-stream'
-    assertAllowedFile(mimeType, file.size)
     const buffer = Buffer.from(await file.arrayBuffer())
+    const mimeType = assertAllowedFile(file.type || 'application/octet-stream', file.size, buffer)
 
     const job = await db.job.create({
       data: {

@@ -26,6 +26,17 @@ export async function POST(req: NextRequest) {
 
   const body = await req.json().catch(() => ({}))
   const created = await createApiKey(result.auth.organizationId, body.name)
+  await db.auditLog.create({
+    data: {
+      organizationId: result.auth.organizationId,
+      actorId: result.auth.kind === 'session' ? result.auth.userId : null,
+      actorType: 'user',
+      action: 'api_key.created',
+      resourceType: 'api_key',
+      resourceId: created.id,
+      metadataJson: JSON.stringify({ name: created.name, key_prefix: created.key_prefix }),
+    },
+  })
   return NextResponse.json(
     {
       api_key: created,

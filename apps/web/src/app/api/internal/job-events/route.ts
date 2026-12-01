@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/backend/db'
 import { deliverJobWebhooks, type WebhookEventName } from '@/backend/webhooks'
 import { recordUsage } from '@/backend/usage'
+import { setJobRetention } from '@/backend/ops'
 
 function parseJson(raw: string | null) {
   if (!raw) return null
@@ -51,6 +52,9 @@ export async function POST(req: NextRequest) {
           channel: job.channel,
         }),
       })
+    }
+    if (event === 'extraction.completed' && !job.retentionUntil) {
+      await setJobRetention(job.id, job.organizationId)
     }
   }
 

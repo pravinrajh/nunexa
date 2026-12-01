@@ -1,0 +1,14 @@
+PURCHASE ORDER
+
+PO Number: PO-7781
+PO Date: 01/04/2024
+Vendor Name: Supply Chain India Ltd
+GSTIN: 27BBBBB1111B1Z8
+
+Ship To: Warehouse 3, Pune
+
+Item Code    Description         Qty
+SKU-100      Sensor Module         50
+SKU-220      Cable Pack            20
+
+Total Amount: ₹42,500.00

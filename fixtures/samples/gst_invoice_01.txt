@@ -1,0 +1,18 @@
+TAX INVOICE
+
+Vendor Name: Acme Traders Pvt Ltd
+GSTIN: 29AAAAA0000A1Z5
+Invoice No: INV-2024-0042
+Invoice Date: 15/03/2024
+
+Bill To: Buyer Corp
+Place of Supply: Karnataka
+
+Description          Qty    Amount
+Widget A              2     10,000.00
+Widget B              1      5,000.00
+
+Taxable Amount: 15,000.00
+CGST: 1,350.00
+SGST: 1,350.00
+Grand Total: ₹17,700.00

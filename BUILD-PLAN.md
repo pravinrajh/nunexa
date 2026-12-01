@@ -172,20 +172,20 @@ OCRia-style Stage 0 + 1 in `apps/worker`.
 ## P6 — India harden → then buy host
 
 ### Tasks
-1. [ ] Golden set under `fixtures/samples/`
-2. [ ] Measure BRD metrics; tune camera/deskew
-3. [ ] Stuck-job sweeper + retention cron
-4. [ ] Security pass
-5. [ ] **Then** buy host + domain (`nunexa.in` / `.com` if available)
-6. [ ] Deploy web + worker + managed Postgres + R2/S3
+1. [x] Golden set under `fixtures/samples/` (+ `manifest.json`)
+2. [x] Measure BRD metrics (`scripts/golden_metrics.py`); camera deskew/contrast + handwriting → T2
+3. [x] Stuck-job sweeper + retention cron (`/api/internal/ops`, `scripts/ops_cron.sh`)
+4. [x] Security pass (magic-byte sniff, API key audit log, webhook HMAC already in P4)
+5. [ ] **Then** buy host + domain — see [`docs/HOST-CHECKLIST.md`](./docs/HOST-CHECKLIST.md)
+6. [ ] Deploy web + worker + managed Postgres + R2/S3 (after buy)
+
+### Acceptance
+- [x] Metrics meet header/doc-type targets; line-item F1 documented as gap
+- [x] Stuck `processing` jobs marked failed by sweeper (`scripts/smoke_p6_ops.py`)
+- [x] Retention cron clears expired extracted payloads
 
 ### Host buy checklist (later)
-- [ ] Domain DNS
-- [ ] Managed Postgres
-- [ ] Object storage
-- [ ] Secrets: `NEXTAUTH_SECRET`, LLM keys, Razorpay live
-- [ ] Separate worker process/service
-- [ ] HTTPS + `NEXTAUTH_URL`
+See **[`docs/HOST-CHECKLIST.md`](./docs/HOST-CHECKLIST.md)** — do not buy until soft-launch ready.
 
 ---
 
