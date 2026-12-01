@@ -3,19 +3,19 @@
 @tailwind utilities;
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --background: #f3eee6;
+  --foreground: #16130f;
 }
 
 body {
   color: var(--foreground);
-  background: var(--background);
-  font-family: Arial, Helvetica, sans-serif;
+  background:
+    radial-gradient(1200px 480px at 50% -120px, rgba(141, 106, 50, 0.16), transparent 60%),
+    var(--background);
+  font-family: var(--font-sans), sans-serif;
+}
+
+::selection {
+  background: #e7d3ae;
+  color: #16130f;
 }

@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 
 type DetectedField = {
   name: string
@@ -43,8 +43,30 @@ const ACTIVE = new Set([
   'extracting',
 ])
 
-export function ExtractPanel() {
+const TOOLS = [
+  { id: 'gst', title: 'GST invoice', line: 'GSTIN, invoice number, tax, total' },
+  { id: 'invoice', title: 'Invoice', line: 'Vendor, dates, amounts' },
+  { id: 'receipt', title: 'Receipt', line: 'Merchant, paid amount, method' },
+  { id: 'po', title: 'Purchase order', line: 'PO number, buyer, lines' },
+  { id: 'kyc', title: 'KYC', line: 'PAN, Aadhaar, identity fields' },
+  { id: 'scan', title: 'Camera scan', line: 'A photo of the paper' },
+] as const
+
+type ToolId = (typeof TOOLS)[number]['id']
+
+type HistoryItem = {
+  id: string
+  fileName: string
+  status: string
+  createdAt?: string
+  pageCount?: number | null
+}
+
+export function ExtractPanel({ view = 'studio' }: { view?: 'studio' | 'library' }) {
   const inputRef = useRef<HTMLInputElement>(null)
+  const cameraRef = useRef<HTMLInputElement>(null)
+  const [tool, setTool] = useState<ToolId>('gst')
+  const [dragOver, setDragOver] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [jobId, setJobId] = useState<string | null>(null)
@@ -60,7 +82,7 @@ export function ExtractPanel() {
     mode?: string
     plan_code?: string
   } | null>(null)
-  const [history, setHistory] = useState<Array<{ id: string; fileName: string; status: string }>>([])
+  const [history, setHistory] = useState<HistoryItem[]>([])
   const [templates, setTemplates] = useState<Array<{ id: string; name: string; document_type: string; fields: DetectedField[] }>>([])
   const [templateId, setTemplateId] = useState('')
 
@@ -193,29 +215,131 @@ export function ExtractPanel() {
     setCustomInput('')
   }
 
+  const activeTool = TOOLS.find((t) => t.id === tool) ?? TOOLS[0]
+  const step = !job ? 1 : job.extracted ? 3 : 2
+
+  if (view === 'library') {
+    return (
+      <div className="space-y-6">
+        <section>
+          <p className="text-xs uppercase tracking-[0.28em] text-gold">Stored results</p>
+          <h1 className="mt-2 font-display text-4xl tracking-tight sm:text-5xl">Documents</h1>
+          <p className="mt-3 max-w-xl text-sm leading-relaxed text-ink/70">
+            The original file is deleted after extract. What stays is the structured result — open any
+            row to preview it or download Excel, CSV, Word, or JSON.
+          </p>
+          {quota && <QuotaNote quota={quota} />}
+        </section>
+        <DocumentShelf
+          history={history}
+          onOpen={(item) => {
+            setJobId(item.id)
+            setBusy(ACTIVE.has(item.status))
+          }}
+        />
+        {job && <WorkSheet job={job} selected={selected} setSelected={setSelected} customInput={customInput} setCustomInput={setCustomInput} customList={customList} addCustom={addCustom} confirmFields={confirmFields} busy={busy} />}
+        {error && <p className="text-sm text-red-700">{error}</p>}
+      </div>
+    )
+  }
+
   return (
-    <div className="space-y-4">
-      <div className="rounded-xl border border-zinc-200 bg-white p-6">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-medium">Extract</h2>
-            <p className="mt-1 text-sm text-zinc-600">
-              Upload → preview → select fields → rules (T3) then AI. Export CSV / Excel / DOC.
-            </p>
-          </div>
-          {quota && (
-            <p className="text-xs text-zinc-500">
-              {quota.mode === 'paid_pages'
-                ? `${quota.plan_code}: ${quota.pages_remaining} pages left`
-                : `Free used ${quota.free_used}/${quota.free_limit}`}
-              {quota.checkout_required ? ' · upgrade needed' : ''}
-            </p>
+    <div className="space-y-6">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {TOOLS.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => setTool(item.id)}
+            className={`rounded-3xl border px-5 py-4 text-left transition ${
+              tool === item.id
+                ? 'border-ink bg-ink text-paper shadow-sheet'
+                : 'border-ink/10 bg-card hover:-translate-y-0.5 hover:border-gold'
+            }`}
+          >
+            <div className="font-display text-2xl tracking-tight">{item.title}</div>
+            <div className={`mt-1 text-sm ${tool === item.id ? 'text-paper/70' : 'text-ink/60'}`}>{item.line}</div>
+          </button>
+        ))}
+      </div>
+
+      <section
+        onDragOver={(e) => {
+          e.preventDefault()
+          setDragOver(true)
+        }}
+        onDragLeave={() => setDragOver(false)}
+        onDrop={(e) => {
+          e.preventDefault()
+          setDragOver(false)
+          onFile(e.dataTransfer.files?.[0] ?? null)
+        }}
+        className={`rounded-[32px] border-2 border-dashed bg-card px-6 py-12 text-center shadow-sheet ${
+          dragOver ? 'border-gold bg-[#fbf6ec]' : 'border-ink/15'
+        }`}
+      >
+        <p className="text-xs uppercase tracking-[0.28em] text-gold">Step {step} of 3</p>
+        <h2 className="mt-2 font-display text-4xl tracking-tight">{activeTool.title}</h2>
+        <p className="mx-auto mt-2 max-w-md text-sm text-ink/65">
+          {step === 1 && 'Drop the file here, or choose it. Nunexa classifies the page before it spends OCR.'}
+          {step === 2 && 'Tick the fields you want. Add a name if something is missing.'}
+          {step === 3 && 'Download the result. The original file is not kept.'}
+        </p>
+        <div className="mx-auto mt-6 flex max-w-md items-center justify-between text-[11px] uppercase tracking-[0.16em] text-ink/45">
+          <span className={step >= 1 ? 'text-ink' : ''}>1 Drop</span>
+          <span className="h-px flex-1 bg-ink/10 mx-3" />
+          <span className={step >= 2 ? 'text-ink' : ''}>2 Fields</span>
+          <span className="h-px flex-1 bg-ink/10 mx-3" />
+          <span className={step >= 3 ? 'text-ink' : ''}>3 Download</span>
+        </div>
+        <input
+          ref={inputRef}
+          type="file"
+          accept="application/pdf,image/png,image/jpeg,image/webp,image/tiff"
+          className="hidden"
+          onChange={(e) => onFile(e.target.files?.[0] ?? null)}
+        />
+        <input
+          ref={cameraRef}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          className="hidden"
+          onChange={(e) => onFile(e.target.files?.[0] ?? null)}
+        />
+        <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => (tool === 'scan' ? cameraRef : inputRef).current?.click()}
+            className="rounded-full bg-gold px-6 py-3 text-sm font-medium text-white hover:bg-ink disabled:opacity-60"
+          >
+            {busy && job?.status !== 'awaiting_selection'
+              ? 'Reading the document…'
+              : tool === 'scan'
+                ? 'Open camera'
+                : 'Choose file'}
+          </button>
+          {tool !== 'scan' && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => cameraRef.current?.click()}
+              className="rounded-full border border-ink/15 px-5 py-3 text-sm hover:bg-paper disabled:opacity-60"
+            >
+              Use camera
+            </button>
           )}
         </div>
-
-        <div className="mt-4 flex flex-wrap items-center gap-3">
-          <label className="text-sm text-zinc-600">
-            Template{' '}
+        <p className="mt-4 text-xs text-ink/45">PDF, PNG, JPG, WEBP, TIFF · drag a file onto this sheet</p>
+        {quota && (
+          <div className="mt-4">
+            <QuotaNote quota={quota} />
+          </div>
+        )}
+        {templates.length > 0 && (
+          <label className="mt-5 inline-flex items-center gap-2 text-xs text-ink/55">
+            Optional saved schema
             <select
               value={templateId}
               onChange={(e) => {
@@ -228,184 +352,262 @@ export function ExtractPanel() {
                   setSelected(next)
                 }
               }}
-              className="ml-1 rounded-md border border-zinc-300 px-2 py-1.5 text-sm"
+              className="rounded-full border border-ink/15 bg-paper px-3 py-1.5 text-xs text-ink"
             >
-              <option value="">Auto-detect (B2C)</option>
+              <option value="">Detect fields for me</option>
               {templates.map((t) => (
                 <option key={t.id} value={t.id}>
-                  {t.name} ({t.document_type})
+                  {t.name}
                 </option>
               ))}
             </select>
           </label>
-          <input
-            ref={inputRef}
-            type="file"
-            accept="application/pdf,image/png,image/jpeg,image/webp,image/tiff"
-            capture="environment"
-            className="hidden"
-            onChange={(e) => onFile(e.target.files?.[0] ?? null)}
-          />
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => inputRef.current?.click()}
-            className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-800 disabled:opacity-60"
-          >
-            {busy && job?.status !== 'awaiting_selection' ? 'Processing…' : 'Upload / camera'}
-          </button>
-          {job && (
-            <span className="text-xs text-zinc-500">
-              {job.status}
-              {job.stage ? ` · ${job.stage}` : ''}
-              {job.llm_model_used ? ` · ${job.llm_model_used}` : ''}
-              {job.llm_model_used?.startsWith('rules:') ? ' · no AI' : ''}
-              {job.used_fallback ? ' · fallback' : ''}
-            </span>
-          )}
-        </div>
-        {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
-      </div>
+        )}
+        {job && (
+          <p className="mt-3 text-xs text-ink/50">
+            {job.file_name} · {job.status}
+            {job.stage ? ` · ${job.stage}` : ''}
+            {job.llm_model_used?.startsWith('rules:') ? ' · remembered layout' : ''}
+            {job.used_fallback ? ' · fallback model' : ''}
+          </p>
+        )}
+        {error && <p className="mt-3 text-sm text-red-700">{error}</p>}
+      </section>
 
       {job && (
-        <div className="rounded-xl border border-zinc-200 bg-white p-6 space-y-4">
-          <h3 className="font-medium">{job.file_name}</h3>
-          {job.error_message && <p className="text-sm text-red-600">{job.error_message}</p>}
-
-          {job.classification && (
-            <p className="text-sm text-zinc-600">
-              Source <code className="rounded bg-zinc-100 px-1">{job.classification.source_type}</code>
-              {job.page_count != null && <> · {job.page_count} page(s)</>}
-              {job.ocr_engine && <> · {job.ocr_engine}</>}
-            </p>
-          )}
-
-          {job.preview_markdown && (
-            <div>
-              <h4 className="text-sm font-medium">Preview</h4>
-              <pre className="mt-2 max-h-48 overflow-auto rounded-lg border border-zinc-100 bg-zinc-50 p-3 text-xs whitespace-pre-wrap">
-                {job.preview_markdown}
-              </pre>
-            </div>
-          )}
-
-          {job.status === 'awaiting_selection' && job.detected_fields && (
-            <div className="space-y-3">
-              <h4 className="text-sm font-medium">Select fields</h4>
-              <ul className="space-y-2">
-                {job.detected_fields.map((f) => (
-                  <li key={f.name} className="flex items-start gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      className="mt-1"
-                      checked={!!selected[f.name]}
-                      onChange={(e) => setSelected((s) => ({ ...s, [f.name]: e.target.checked }))}
-                    />
-                    <div>
-                      <div className="font-medium">
-                        {f.name}
-                        {f.required ? <span className="text-red-500"> *</span> : null}
-                        {f.confidence != null && (
-                          <ConfidenceBadge value={f.confidence} />
-                        )}
-                      </div>
-                      <div className="text-xs text-zinc-500">
-                        {f.type}
-                        {f.sample ? ` · e.g. ${f.sample}` : ''}
-                      </div>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-
-              <div className="flex flex-wrap gap-2">
-                <input
-                  value={customInput}
-                  onChange={(e) => setCustomInput(e.target.value)}
-                  placeholder="Custom field name (AI will search)"
-                  className="min-w-[220px] flex-1 rounded-md border border-zinc-300 px-3 py-2 text-sm"
-                />
-                <button
-                  type="button"
-                  onClick={addCustom}
-                  className="rounded-md border border-zinc-200 px-3 py-2 text-sm"
-                >
-                  Add
-                </button>
-              </div>
-              {customList.length > 0 && (
-                <p className="text-xs text-zinc-500">Custom: {customList.join(', ')}</p>
-              )}
-
-              <button
-                type="button"
-                disabled={busy}
-                onClick={confirmFields}
-                className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
-              >
-                Extract selected fields
-              </button>
-            </div>
-          )}
-
-          {job.extracted && (
-            <div className="space-y-3">
-              <h4 className="text-sm font-medium">Extracted</h4>
-              <ul className="space-y-1 text-sm">
-                {Object.entries(job.extracted)
-                  .filter(([k]) => k !== '_confidence')
-                  .map(([k, v]) => (
-                    <li key={k} className="flex flex-wrap items-baseline gap-2">
-                      <span className="font-medium text-zinc-800">{k}</span>
-                      <span className="text-zinc-600">{v == null ? '—' : String(v)}</span>
-                      {job.confidence?.[k] != null && <ConfidenceBadge value={job.confidence[k]} />}
-                    </li>
-                  ))}
-              </ul>
-              {job.custom_field_attempts && job.custom_field_attempts.length > 0 && (
-                <div className="text-xs text-zinc-500">
-                  Custom attempts:{' '}
-                  {job.custom_field_attempts.map((a) => `${a.query}:${a.found ? 'found' : 'missed'}`).join(', ')}
-                </div>
-              )}
-              <div className="flex flex-wrap gap-2">
-                {(['json', 'csv', 'xlsx', 'docx'] as const).map((fmt) => (
-                  <a
-                    key={fmt}
-                    className="rounded-md border border-zinc-200 px-3 py-1.5 text-xs font-medium hover:bg-zinc-50"
-                    href={`/api/jobs/${job.id}/export?format=${fmt}`}
-                  >
-                    Download {fmt.toUpperCase()}
-                  </a>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
+        <WorkSheet
+          job={job}
+          selected={selected}
+          setSelected={setSelected}
+          customInput={customInput}
+          setCustomInput={setCustomInput}
+          customList={customList}
+          addCustom={addCustom}
+          confirmFields={confirmFields}
+          busy={busy}
+        />
       )}
 
       {history.length > 0 && (
-        <div className="rounded-xl border border-zinc-200 bg-white p-6">
-          <h3 className="text-sm font-medium">History</h3>
-          <ul className="mt-2 space-y-1 text-sm text-zinc-600">
-            {history.slice(0, 10).map((h) => (
-              <li key={h.id}>
-                <button
-                  type="button"
-                  className="text-left hover:underline"
-                  onClick={() => {
-                    setJobId(h.id)
-                    setBusy(ACTIVE.has(h.status))
-                  }}
-                >
-                  {h.fileName} · {h.status}
-                </button>
+        <section>
+          <h3 className="font-display text-2xl tracking-tight">Recent on this account</h3>
+          <DocumentShelf
+            history={history.slice(0, 6)}
+            onOpen={(item) => {
+              setJobId(item.id)
+              setBusy(ACTIVE.has(item.status))
+            }}
+          />
+        </section>
+      )}
+    </div>
+  )
+}
+
+function WorkSheet({
+  job,
+  selected,
+  setSelected,
+  customInput,
+  setCustomInput,
+  customList,
+  addCustom,
+  confirmFields,
+  busy,
+}: {
+  job: JobView
+  selected: Record<string, boolean>
+  setSelected: Dispatch<SetStateAction<Record<string, boolean>>>
+  customInput: string
+  setCustomInput: (v: string) => void
+  customList: string[]
+  addCustom: () => void
+  confirmFields: () => void
+  busy: boolean
+}) {
+  return (
+    <div className="space-y-5 rounded-[28px] border border-ink/10 bg-card p-6 shadow-sheet sm:p-8">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="text-xs uppercase tracking-[0.2em] text-gold">Result</p>
+          <h3 className="font-display text-3xl tracking-tight">{job.file_name}</h3>
+        </div>
+        {job.classification && (
+          <p className="text-sm text-ink/60">
+            {job.classification.source_type?.replaceAll('_', ' ')}
+            {job.page_count != null && <> · {job.page_count} page{job.page_count === 1 ? '' : 's'}</>}
+            {typeof job.classification.ocr_page_count === 'number' && (
+              <> · OCR on {job.classification.ocr_page_count}</>
+            )}
+          </p>
+        )}
+      </div>
+      {job.error_message && <p className="text-sm text-red-700">{job.error_message}</p>}
+
+      {job.preview_markdown && (
+        <div>
+          <h4 className="text-sm font-medium">What Nunexa read</h4>
+          <pre className="mt-2 max-h-48 overflow-auto rounded-2xl bg-paper p-4 text-xs whitespace-pre-wrap text-ink/80">
+            {job.preview_markdown}
+          </pre>
+        </div>
+      )}
+
+      {job.status === 'awaiting_selection' && job.detected_fields && (
+        <div className="space-y-4">
+          <h4 className="font-display text-2xl">Keep these fields</h4>
+          <ul className="grid gap-2 sm:grid-cols-2">
+            {job.detected_fields.map((f) => (
+              <li key={f.name}>
+                <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-ink/10 bg-paper px-3 py-3 text-sm">
+                  <input
+                    type="checkbox"
+                    className="mt-1 accent-gold"
+                    checked={!!selected[f.name]}
+                    onChange={(e) => setSelected((s) => ({ ...s, [f.name]: e.target.checked }))}
+                  />
+                  <span>
+                    <span className="font-medium">
+                      {f.name.replaceAll('_', ' ')}
+                      {f.required ? <span className="text-gold"> *</span> : null}
+                      {f.confidence != null && <ConfidenceBadge value={f.confidence} />}
+                    </span>
+                    <span className="mt-0.5 block text-xs text-ink/50">
+                      {f.type}
+                      {f.sample ? ` · e.g. ${f.sample}` : ''}
+                    </span>
+                  </span>
+                </label>
               </li>
             ))}
           </ul>
+          <div className="flex flex-wrap gap-2">
+            <input
+              value={customInput}
+              onChange={(e) => setCustomInput(e.target.value)}
+              placeholder="A field that was not listed"
+              className="min-w-[220px] flex-1 rounded-full border border-ink/15 bg-paper px-4 py-2 text-sm outline-none focus:border-gold"
+            />
+            <button type="button" onClick={addCustom} className="rounded-full border border-ink/15 px-4 py-2 text-sm">
+              Add field
+            </button>
+          </div>
+          {customList.length > 0 && <p className="text-xs text-ink/55">Also search for {customList.join(', ')}</p>}
+          <button
+            type="button"
+            disabled={busy}
+            onClick={confirmFields}
+            className="rounded-full bg-ink px-5 py-2.5 text-sm text-paper hover:bg-pine disabled:opacity-60"
+          >
+            Extract selected fields
+          </button>
+        </div>
+      )}
+
+      {job.extracted && (
+        <div className="space-y-4">
+          <h4 className="font-display text-2xl">Ready to download</h4>
+          <ul className="divide-y divide-ink/10 rounded-2xl border border-ink/10">
+            {Object.entries(job.extracted)
+              .filter(([k]) => k !== '_confidence')
+              .map(([k, v]) => (
+                <li key={k} className="flex flex-wrap items-baseline justify-between gap-2 px-4 py-3 text-sm">
+                  <span className="text-ink/55">{k.replaceAll('_', ' ')}</span>
+                  <span className="font-medium">
+                    {v == null ? '—' : String(v)}
+                    {job.confidence?.[k] != null && <ConfidenceBadge value={job.confidence[k]} />}
+                  </span>
+                </li>
+              ))}
+          </ul>
+          {job.custom_field_attempts && job.custom_field_attempts.length > 0 && (
+            <p className="text-xs text-ink/55">
+              Extra fields:{' '}
+              {job.custom_field_attempts.map((a) => `${a.query} ${a.found ? 'found' : 'not found'}`).join(' · ')}
+            </p>
+          )}
+          <div className="flex flex-wrap gap-2">
+            {(
+              [
+                ['xlsx', 'Excel'],
+                ['csv', 'CSV'],
+                ['docx', 'Word'],
+                ['json', 'JSON'],
+              ] as const
+            ).map(([fmt, label]) => (
+              <a
+                key={fmt}
+                className="rounded-full bg-pine px-4 py-2 text-sm text-paper hover:bg-ink"
+                href={`/api/jobs/${job.id}/export?format=${fmt}`}
+              >
+                {label}
+              </a>
+            ))}
+          </div>
         </div>
       )}
     </div>
+  )
+}
+
+function DocumentShelf({
+  history,
+  onOpen,
+}: {
+  history: HistoryItem[]
+  onOpen: (item: HistoryItem) => void
+}) {
+  if (history.length === 0) {
+    return (
+      <p className="rounded-[28px] border border-dashed border-ink/15 bg-card px-6 py-10 text-center text-sm text-ink/60">
+        Nothing stored yet. Extract a document in the studio and it will appear here.
+      </p>
+    )
+  }
+  return (
+    <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+      {history.map((item) => (
+        <li key={item.id}>
+          <button
+            type="button"
+            onClick={() => onOpen(item)}
+            className="flex w-full items-start justify-between gap-3 rounded-3xl border border-ink/10 bg-card px-5 py-4 text-left hover:border-gold"
+          >
+            <span>
+              <span className="block font-medium">{item.fileName}</span>
+              <span className="mt-1 block text-xs text-ink/50">
+                {item.status.replaceAll('_', ' ')}
+                {item.pageCount != null ? ` · ${item.pageCount} page${item.pageCount === 1 ? '' : 's'}` : ''}
+                {item.createdAt ? ` · ${new Date(item.createdAt).toLocaleDateString()}` : ''}
+              </span>
+            </span>
+            <span className="text-xs uppercase tracking-[0.16em] text-gold">Open</span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function QuotaNote({
+  quota,
+}: {
+  quota: {
+    free_used: number
+    free_limit: number
+    checkout_required?: boolean
+    pages_remaining?: number
+    mode?: string
+    plan_code?: string
+  }
+}) {
+  return (
+    <p className="text-xs text-ink/50">
+      {quota.mode === 'paid_pages'
+        ? `${quota.plan_code}: ${quota.pages_remaining} pages left`
+        : `Free extracts used ${quota.free_used} of ${quota.free_limit}`}
+      {quota.checkout_required ? ' · open Business to add pages' : ''}
+    </p>
   )
 }
 
@@ -414,8 +616,8 @@ function ConfidenceBadge({ value }: { value: number }) {
   const low = value < 0.7
   return (
     <span
-      className={`ml-1 rounded px-1.5 py-0.5 text-[10px] font-medium ${
-        low ? 'bg-amber-100 text-amber-800' : 'bg-zinc-100 text-zinc-600'
+      className={`ml-2 rounded-full px-2 py-0.5 text-[10px] font-medium ${
+        low ? 'bg-amber-100 text-amber-800' : 'bg-[#e7d3ae] text-ink'
       }`}
       title="Confidence"
     >

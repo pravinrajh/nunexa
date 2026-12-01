@@ -3,93 +3,182 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Nunexa — Document extraction</title>
+    <title>Nunexa — Document studio</title>
     <meta
       name="description"
-      content="Extract structured data from invoices, KYC, and business documents. India-first B2C + B2B."
+      content="Drop an invoice, receipt, purchase order, or KYC page. Nunexa keeps the fields. Businesses store a schema and call the API."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500&family=Outfit:wght@400;500;600&display=swap"
+      rel="stylesheet"
     />
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
     <header class="top">
-      <div class="wrap row">
-        <div class="brand">Nunexa</div>
-        <nav class="nav">
-          <a href="#extract">B2C</a>
-          <a href="#templates">B2B</a>
-          <a href="#status">Status</a>
-          <a
-            class="btn ghost"
-            href="https://github.com/pravinrajh/nunexa"
-            target="_blank"
-            rel="noreferrer"
-            >GitHub</a
-          >
+      <div class="wrap bar">
+        <button class="brand" type="button" data-view="studio">
+          <strong>Nunexa</strong>
+          <span>Document studio</span>
+        </button>
+        <nav class="nav" aria-label="Pages">
+          <button type="button" data-view="studio" aria-current="page">Studio</button>
+          <button type="button" data-view="documents">Documents</button>
+          <button type="button" data-view="business">Business</button>
         </nav>
+        <a class="sign" href="https://github.com/pravinrajh/nunexa">Source</a>
+      </div>
+      <div class="wrap mobile-nav" aria-label="Pages">
+        <button type="button" data-view="studio" aria-current="page">Studio</button>
+        <button type="button" data-view="documents">Documents</button>
+        <button type="button" data-view="business">Business</button>
       </div>
     </header>
 
-    <main>
-      <section class="hero wrap">
-        <p class="eyebrow">India-first document extraction</p>
-        <h1>Nunexa</h1>
-        <p class="lead">
-          Upload invoices, KYC, and business docs. Preview text, pick fields,
-          export CSV / Excel / DOC — or call the API from your ERP.
-        </p>
-        <div class="cta">
-          <a class="btn solid" href="#status">Live on GitHub Pages</a>
-          <a class="btn ghost" href="https://github.com/pravinrajh/nunexa"
-            >View source</a
-          >
+    <main class="wrap">
+      <section id="studio" class="view active">
+        <div class="hero">
+          <p class="kicker">For people, not dashboards</p>
+          <h1>Drop a document. Keep the fields.</h1>
+          <p>
+            GST invoices, receipts, purchase orders, and KYC pages. Nunexa reads the file, you tick
+            the fields, then you download Excel, CSV, or Word.
+          </p>
+        </div>
+
+        <div class="tools" role="list">
+          <button class="tool" type="button" data-tool="GST invoice" aria-pressed="true">
+            <strong>GST invoice</strong><span>GSTIN, invoice number, tax, total</span>
+          </button>
+          <button class="tool" type="button" data-tool="Invoice">
+            <strong>Invoice</strong><span>Vendor, dates, amounts</span>
+          </button>
+          <button class="tool" type="button" data-tool="Receipt">
+            <strong>Receipt</strong><span>Merchant, paid amount, method</span>
+          </button>
+          <button class="tool" type="button" data-tool="Purchase order">
+            <strong>Purchase order</strong><span>PO number, buyer, lines</span>
+          </button>
+          <button class="tool" type="button" data-tool="KYC">
+            <strong>KYC</strong><span>PAN, Aadhaar, identity fields</span>
+          </button>
+          <button class="tool" type="button" data-tool="Camera scan">
+            <strong>Camera scan</strong><span>A photo of the paper</span>
+          </button>
+        </div>
+
+        <div class="drop">
+          <p class="kicker">Step 1 of 3</p>
+          <h2 id="tool-title">GST invoice</h2>
+          <p class="lead">Drop the file here, or choose it. Nunexa classifies the page before it spends OCR.</p>
+          <div class="steps"><b>1 Drop</b><i></i><span>2 Fields</span><i></i><span>3 Download</span></div>
+          <div class="actions">
+            <button class="gold" type="button" id="choose">Choose file</button>
+            <button class="ghost" type="button" id="camera">Use camera</button>
+          </div>
+          <p class="hint">PDF, PNG, JPG, WEBP, TIFF</p>
+          <p class="notice" id="local-note" hidden>
+            This public page is the studio you can open on github.io. The extract itself — classify, OCR,
+            field pick, Excel — runs in the Nunexa app on a Node host, because GitHub Pages cannot run the
+            database or the worker.
+          </p>
         </div>
       </section>
 
-      <section id="extract" class="wrap cards">
-        <article class="card">
-          <h2>B2C Extract</h2>
-          <p>
-            Upload or camera → preview → selected fields → CSV / Excel / DOC.
-            Guest try + free lifetime quota in the full app.
-          </p>
-        </article>
-        <article id="templates" class="card">
-          <h2>B2B Templates</h2>
-          <p>
-            Multi-template org · API · webhooks · per-template usage. Same
-            extraction engine as B2C.
-          </p>
-        </article>
-        <article class="card">
-          <h2>AI boundary</h2>
-          <p>
-            Classify / OCR never call AI. Only Stage 3 fills fields (Gemini
-            Flash-Lite first, ordered fallback). Secrets stay off the frontend.
-          </p>
-        </article>
+      <section id="documents" class="view">
+        <p class="kicker">Stored results</p>
+        <h1 class="page-title">Documents</h1>
+        <p class="lead" style="margin-left: 0">
+          The original file is deleted after extract. What stays is the structured result — open any row
+          to preview it or download Excel, CSV, Word, or JSON.
+        </p>
+        <div class="shelf">
+          Nothing stored on this public page. Sign in on the hosted app and every invoice, receipt,
+          purchase order, and KYC result stays on your account.
+        </div>
       </section>
 
-      <section id="status" class="wrap status">
-        <h2>Deploy status</h2>
-        <p>
-          This page is the <strong>public site on GitHub Pages</strong> (static
-          only — one URL under github.io).
-        </p>
-        <ul>
-          <li>✅ Brand + product overview (this site)</li>
-          <li>⏳ Full signup / extract app needs a Node host + database (not available on github.io)</li>
-          <li>📦 Code: <a href="https://github.com/pravinrajh/nunexa">pravinrajh/nunexa</a></li>
-        </ul>
-        <p class="note">
-          GitHub Pages cannot run Next.js API routes, Prisma, or the Python
-          worker. Those stay in the repo for local / later host deploy.
-        </p>
+      <section id="business" class="view">
+        <div class="biz">
+          <div>
+            <p class="kicker">For companies</p>
+            <h1>Store each document type. Then point your system at it.</h1>
+            <p>
+              A schema is the contract: invoice, purchase order, receipt, or KYC. Publish it once. Your
+              app sends the file with an API key. Nunexa returns JSON, or pushes it to your webhook.
+            </p>
+          </div>
+          <ol>
+            <li><b>01</b><div><strong>Save a schema</strong><span>Name the fields your system already expects.</span></div></li>
+            <li><b>02</b><div><strong>Publish it</strong><span>A published version does not change under a live integration.</span></div></li>
+            <li><b>03</b><div><strong>Create a key</strong><span>Shown once. Your server sends it as a Bearer token.</span></div></li>
+            <li><b>04</b><div><strong>Receive the result</strong><span>Poll the job, or let a signed webhook land in your app.</span></div></li>
+          </ol>
+        </div>
+
+        <article class="panel">
+          <p class="kicker">01 · Schemas</p>
+          <h2>Documents your system expects</h2>
+          <div class="schemas">
+            <div class="schema">
+              <strong>Invoice (GST)</strong>
+              <em>Published · invoice number, date, vendor, GSTIN, tax, total</em>
+            </div>
+            <div class="schema">
+              <strong>KYC ID</strong>
+              <em>Published · name, id number, date of birth, address</em>
+            </div>
+          </div>
+        </article>
+
+        <article class="panel">
+          <p class="kicker">02 · Access</p>
+          <h2>Get a key and connect your system</h2>
+          <p class="lead" style="margin-left: 0">
+            Create a key in the app, then send files to <code>/api/v1/extractions</code> with the published
+            schema id. A webhook is optional.
+          </p>
+          <pre>export NUNEXA_KEY='nx_live_…'
+export TEMPLATE_ID='…'
+
+curl -s -X POST "$NUNEXA_HOST/api/v1/extractions" \
+  -H "Authorization: Bearer $NUNEXA_KEY" \
+  -F file=@invoice.pdf \
+  -F template_id=$TEMPLATE_ID
+
+curl -s "$NUNEXA_HOST/api/v1/extractions/JOB_ID" \
+  -H "Authorization: Bearer $NUNEXA_KEY"</pre>
+        </article>
       </section>
     </main>
 
-    <footer class="wrap foot">
-      <span>Nunexa</span>
-      <span>github.io static site</span>
-    </footer>
+    <script>
+      const views = document.querySelectorAll(".view");
+      const switches = document.querySelectorAll("[data-view]");
+      function show(name) {
+        views.forEach((view) => view.classList.toggle("active", view.id === name));
+        switches.forEach((button) => {
+          if (button.classList.contains("brand")) return;
+          button.setAttribute("aria-current", button.dataset.view === name ? "page" : "false");
+        });
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+      switches.forEach((button) => button.addEventListener("click", () => show(button.dataset.view)));
+
+      const title = document.getElementById("tool-title");
+      document.querySelectorAll(".tool").forEach((tool) => {
+        tool.addEventListener("click", () => {
+          document.querySelectorAll(".tool").forEach((other) => other.setAttribute("aria-pressed", "false"));
+          tool.setAttribute("aria-pressed", "true");
+          title.textContent = tool.dataset.tool;
+        });
+      });
+
+      const note = document.getElementById("local-note");
+      document.getElementById("choose").addEventListener("click", () => { note.hidden = false; });
+      document.getElementById("camera").addEventListener("click", () => { note.hidden = false; });
+    </script>
   </body>
 </html>

@@ -219,25 +219,26 @@ export function SettingsPanel({ email }: { email?: string | null }) {
 
   return (
     <div className="space-y-4">
-      <div className="rounded-xl border border-zinc-200 bg-white p-6">
-        <h2 className="text-lg font-medium">Settings</h2>
-        <p className="mt-1 text-sm text-zinc-600">
-          Signed in as {email}. Manage billing, API keys, webhooks, and usage for{' '}
-          <code className="rounded bg-zinc-100 px-1 text-xs">/api/v1</code>.
+      <div className="rounded-[28px] border border-ink/10 bg-card shadow-sheet p-6">
+        <p className="text-xs uppercase tracking-[0.22em] text-gold">02 · Access</p>
+        <h2 className="mt-1 font-display text-3xl tracking-tight">Get a key and connect your system</h2>
+        <p className="mt-2 max-w-2xl text-sm text-ink/70">
+          Signed in as {email}. Create a key, send files to <code className="rounded bg-paper px-1">/api/v1/extractions</code> with
+          the published schema id, and optionally receive the JSON on a webhook you control.
         </p>
         {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
       </div>
 
-      <div className="rounded-xl border border-zinc-200 bg-white p-6 space-y-3">
-        <h3 className="font-medium">Billing</h3>
+      <div className="rounded-[28px] border border-ink/10 bg-card shadow-sheet p-6 space-y-3">
+        <h3 className="font-display text-2xl">Pages for your account</h3>
         {billing?.test_mode && (
           <p className="text-xs text-amber-700">
             Test mode (no Razorpay keys) — Buy activates pages instantly for local QA.
           </p>
         )}
         {billing?.quota && (
-          <p className="text-sm text-zinc-600">
-            Plan <code className="rounded bg-zinc-100 px-1">{billing.quota.plan_code}</code>
+          <p className="text-sm text-ink/70">
+            Plan <code className="rounded bg-paper px-1">{billing.quota.plan_code}</code>
             {billing.quota.mode === 'paid_pages' && (
               <> · {billing.quota.pages_remaining} pages left</>
             )}
@@ -251,7 +252,7 @@ export function SettingsPanel({ email }: { email?: string | null }) {
           </p>
         )}
         {billing?.subscription && (
-          <p className="text-sm text-zinc-600">
+          <p className="text-sm text-ink/70">
             Active {billing.subscription.plan_name}: {billing.subscription.pages_remaining} pages
             {billing.subscription.period_end
               ? ` · until ${new Date(billing.subscription.period_end).toLocaleDateString()}`
@@ -259,7 +260,7 @@ export function SettingsPanel({ email }: { email?: string | null }) {
           </p>
         )}
         {billing?.ledger && (
-          <p className="text-xs text-zinc-500">
+          <p className="text-xs text-ink/50">
             Ledger: {billing.ledger.jobs} jobs · {billing.ledger.billable_pages} pages · ≈ ₹
             {Number(billing.ledger.cost_inr_estimate).toFixed(2)} estimated cost
           </p>
@@ -271,7 +272,7 @@ export function SettingsPanel({ email }: { email?: string | null }) {
               type="button"
               disabled={busy}
               onClick={() => buyPlan(p.code)}
-              className="rounded-md border border-zinc-200 px-3 py-2 text-sm hover:bg-zinc-50 disabled:opacity-60"
+              className="rounded-full border border-ink/15 bg-paper px-4 py-2 text-sm hover:border-gold disabled:opacity-60"
             >
               Buy {p.name} — ₹{p.price_inr} / {p.pages_granted} pages
             </button>
@@ -279,21 +280,24 @@ export function SettingsPanel({ email }: { email?: string | null }) {
         </div>
       </div>
 
-      <div className="rounded-xl border border-zinc-200 bg-white p-6 space-y-3">
-        <h3 className="font-medium">API keys</h3>
-        <p className="text-xs text-zinc-500">Secret shown once on create. Use as Bearer token.</p>
+      <div className="rounded-[28px] border border-ink/10 bg-card shadow-sheet p-6 space-y-3">
+        <h3 className="font-display text-2xl">API key</h3>
+        <p className="text-sm text-ink/65">
+          Shown once. Put it on your server as <code className="rounded bg-paper px-1 text-xs">Authorization: Bearer …</code>.
+          Do not ship it in a browser app.
+        </p>
         <div className="flex flex-wrap gap-2">
           <input
             value={newKeyName}
             onChange={(e) => setNewKeyName(e.target.value)}
             placeholder="Key name"
-            className="rounded-md border border-zinc-300 px-3 py-2 text-sm"
+            className="rounded-full border border-ink/15 bg-paper px-4 py-2 text-sm"
           />
           <button
             type="button"
             disabled={busy}
             onClick={createKey}
-            className="rounded-md bg-zinc-900 px-3 py-2 text-sm text-white disabled:opacity-60"
+            className="rounded-full bg-ink px-4 py-2 text-sm text-paper disabled:opacity-60"
           >
             Create key
           </button>
@@ -316,27 +320,27 @@ export function SettingsPanel({ email }: { email?: string | null }) {
               )}
             </li>
           ))}
-          {keys.length === 0 && <li className="text-xs text-zinc-500">No keys yet.</li>}
+          {keys.length === 0 && <li className="text-xs text-ink/50">No keys yet.</li>}
         </ul>
       </div>
 
-      <div className="rounded-xl border border-zinc-200 bg-white p-6 space-y-3">
-        <h3 className="font-medium">Webhooks</h3>
-        <p className="text-xs text-zinc-500">
+      <div className="rounded-[28px] border border-ink/10 bg-card shadow-sheet p-6 space-y-3">
+        <h3 className="font-display text-2xl">Where results should arrive</h3>
+        <p className="text-xs text-ink/50">
           HMAC: <code>X-Signature = sha256(HMAC(secret, timestamp + &quot;.&quot; + body))</code>
         </p>
         <div className="flex flex-wrap gap-2">
           <input
             value={hookUrl}
             onChange={(e) => setHookUrl(e.target.value)}
-            className="min-w-[280px] flex-1 rounded-md border border-zinc-300 px-3 py-2 text-sm"
+            className="min-w-[280px] flex-1 rounded-full border border-ink/15 bg-paper px-4 py-2 text-sm"
             placeholder="https://webhook.site/…"
           />
           <button
             type="button"
             disabled={busy}
             onClick={createHook}
-            className="rounded-md bg-zinc-900 px-3 py-2 text-sm text-white disabled:opacity-60"
+            className="rounded-full bg-ink px-4 py-2 text-sm text-paper disabled:opacity-60"
           >
             Add webhook
           </button>
@@ -361,16 +365,16 @@ export function SettingsPanel({ email }: { email?: string | null }) {
         </ul>
       </div>
 
-      <div className="rounded-xl border border-zinc-200 bg-white p-6 space-y-3">
-        <h3 className="font-medium">Usage (by template)</h3>
-        <pre className="max-h-48 overflow-auto rounded-lg bg-zinc-50 p-3 text-xs">
+      <div className="rounded-[28px] border border-ink/10 bg-card shadow-sheet p-6 space-y-3">
+        <h3 className="font-display text-2xl">Usage by schema</h3>
+        <pre className="max-h-48 overflow-auto rounded-2xl bg-paper p-3 text-xs">
           {usage ? JSON.stringify(usage, null, 2) : 'No usage yet.'}
         </pre>
       </div>
 
-      <div className="rounded-xl border border-zinc-200 bg-white p-6 space-y-2">
-        <h3 className="font-medium">curl quickstart</h3>
-        <pre className="overflow-auto rounded-lg bg-zinc-950 p-4 text-[11px] leading-relaxed text-zinc-100 whitespace-pre-wrap">{`# 1) Create key in Settings, then:
+      <div className="rounded-[28px] border border-ink/10 bg-card shadow-sheet p-6 space-y-2">
+        <h3 className="font-display text-2xl">Paste this into your system</h3>
+        <pre className="overflow-auto rounded-2xl bg-ink p-4 text-[11px] leading-relaxed text-paper whitespace-pre-wrap">{`# 1) Create a key above, copy the schema id, then:
 export NUNEXA_KEY='nx_live_…'
 export TEMPLATE_ID='…'   # from Templates tab or GET /api/v1/templates
 

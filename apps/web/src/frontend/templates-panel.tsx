@@ -156,28 +156,30 @@ export function TemplatesPanel() {
 
   return (
     <div className="space-y-4">
-      <div className="rounded-xl border border-zinc-200 bg-white p-6">
-        <h2 className="text-lg font-medium">Templates</h2>
-        <p className="mt-1 text-sm text-zinc-600">
-          Org templates drive B2B extract. Published versions are immutable. Rules (T3) run before any LLM.
+      <div className="rounded-[28px] border border-ink/10 bg-card shadow-sheet p-6">
+        <p className="text-xs uppercase tracking-[0.22em] text-gold">01 · Schemas</p>
+        <h2 className="mt-1 font-display text-3xl tracking-tight">Documents your system expects</h2>
+        <p className="mt-2 max-w-2xl text-sm text-ink/70">
+          Each schema is one document type: invoice, purchase order, receipt, or KYC. Publish it when the
+          field names match what your ERP already stores. A published schema stays fixed so live calls do not drift.
         </p>
 
         <form onSubmit={createTemplate} className="mt-4 flex flex-wrap items-end gap-2">
           <label className="text-sm">
-            <span className="mb-1 block text-zinc-600">Name</span>
+            <span className="mb-1 block text-ink/70">Name</span>
             <input
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
               placeholder="PO / Receipt…"
-              className="rounded-md border border-zinc-300 px-3 py-2 text-sm"
+              className="rounded-2xl border border-ink/15 bg-paper px-3 py-2 text-sm"
             />
           </label>
           <label className="text-sm">
-            <span className="mb-1 block text-zinc-600">Type</span>
+            <span className="mb-1 block text-ink/70">Type</span>
             <select
               value={newType}
               onChange={(e) => setNewType(e.target.value)}
-              className="rounded-md border border-zinc-300 px-3 py-2 text-sm"
+              className="rounded-2xl border border-ink/15 bg-paper px-3 py-2 text-sm"
             >
               <option value="invoice">invoice</option>
               <option value="kyc">kyc</option>
@@ -189,7 +191,7 @@ export function TemplatesPanel() {
           <button
             type="submit"
             disabled={busy}
-            className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
+            className="rounded-full bg-ink px-4 py-2 text-sm text-paper disabled:opacity-60"
           >
             Create draft
           </button>
@@ -197,7 +199,7 @@ export function TemplatesPanel() {
             type="button"
             disabled={busy}
             onClick={() => load(true)}
-            className="rounded-md border border-zinc-200 px-3 py-2 text-sm"
+            className="rounded-full border border-ink/15 px-4 py-2 text-sm"
           >
             Seed Invoice + KYC
           </button>
@@ -206,7 +208,7 @@ export function TemplatesPanel() {
       </div>
 
       <div className="grid gap-4 md:grid-cols-[220px_1fr]">
-        <div className="rounded-xl border border-zinc-200 bg-white p-4">
+        <div className="rounded-[28px] border border-ink/10 bg-card shadow-sheet p-4">
           <h3 className="text-sm font-medium">Your templates</h3>
           <ul className="mt-2 space-y-1">
             {templates.map((t) => (
@@ -215,27 +217,27 @@ export function TemplatesPanel() {
                   type="button"
                   onClick={() => setActiveId(t.id)}
                   className={`w-full rounded-md px-2 py-1.5 text-left text-sm ${
-                    t.id === activeId ? 'bg-zinc-900 text-white' : 'hover:bg-zinc-50'
+                    t.id === activeId ? 'bg-ink text-paper' : 'hover:bg-paper'
                   }`}
                 >
                   <div className="font-medium">{t.name}</div>
-                  <div className={`text-xs ${t.id === activeId ? 'text-zinc-300' : 'text-zinc-500'}`}>
+                  <div className={`text-xs ${t.id === activeId ? 'text-paper/70' : 'text-ink/50'}`}>
                     {t.document_type} · v{t.version}
                     {t.is_published ? ' · published' : ' · draft'}
                   </div>
                 </button>
               </li>
             ))}
-            {templates.length === 0 && <li className="text-xs text-zinc-500">None yet — seed or create.</li>}
+            {templates.length === 0 && <li className="text-xs text-ink/50">None yet — seed or create.</li>}
           </ul>
         </div>
 
         {active && (
-          <div className="rounded-xl border border-zinc-200 bg-white p-6 space-y-4">
+          <div className="rounded-[28px] border border-ink/10 bg-card shadow-sheet p-6 space-y-4">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
                 <h3 className="text-base font-medium">{active.name}</h3>
-                <p className="text-xs text-zinc-500">
+                <p className="text-xs text-ink/50">
                   {active.document_type} · version {active.version}
                   {active.is_published ? ' · locked (published)' : ' · draft'}
                 </p>
@@ -247,7 +249,7 @@ export function TemplatesPanel() {
                       type="button"
                       disabled={busy}
                       onClick={() => saveDraft({ fields: active.fields, extraction_rules: active.extraction_rules })}
-                      className="rounded-md border border-zinc-200 px-3 py-1.5 text-sm"
+                      className="rounded-full border border-ink/15 px-3 py-1.5 text-sm"
                     >
                       Save draft
                     </button>
@@ -255,7 +257,7 @@ export function TemplatesPanel() {
                       type="button"
                       disabled={busy}
                       onClick={publish}
-                      className="rounded-md bg-zinc-900 px-3 py-1.5 text-sm text-white"
+                      className="rounded-full bg-ink px-3 py-1.5 text-sm text-paper"
                     >
                       Publish
                     </button>
@@ -272,13 +274,13 @@ export function TemplatesPanel() {
               </div>
             </div>
 
-            {active.instructions && <p className="text-sm text-zinc-600">{active.instructions}</p>}
+            {active.instructions && <p className="text-sm text-ink/70">{active.instructions}</p>}
 
             <div>
               <div className="mb-2 flex items-center justify-between">
                 <h4 className="text-sm font-medium">Fields</h4>
                 {!active.is_published && (
-                  <button type="button" onClick={addField} className="text-xs text-zinc-600 underline">
+                  <button type="button" onClick={addField} className="text-xs text-ink/70 underline">
                     Add field
                   </button>
                 )}
@@ -290,17 +292,17 @@ export function TemplatesPanel() {
                       disabled={active.is_published}
                       value={f.name}
                       onChange={(e) => updateField(idx, 'name', e.target.value)}
-                      className="rounded-md border border-zinc-300 px-2 py-1.5 text-sm disabled:bg-zinc-50"
+                      className="rounded-2xl border border-ink/15 bg-paper px-2 py-1.5 text-sm disabled:opacity-70"
                       placeholder="field_name"
                     />
                     <input
                       disabled={active.is_published}
                       value={f.type ?? 'string'}
                       onChange={(e) => updateField(idx, 'type', e.target.value)}
-                      className="rounded-md border border-zinc-300 px-2 py-1.5 text-sm disabled:bg-zinc-50"
+                      className="rounded-2xl border border-ink/15 bg-paper px-2 py-1.5 text-sm disabled:opacity-70"
                       placeholder="type"
                     />
-                    <label className="flex items-center gap-1 text-xs text-zinc-600">
+                    <label className="flex items-center gap-1 text-xs text-ink/70">
                       <input
                         type="checkbox"
                         disabled={active.is_published}
@@ -321,13 +323,13 @@ export function TemplatesPanel() {
 
             <div>
               <h4 className="text-sm font-medium">Extraction rules (T3)</h4>
-              <p className="mt-1 text-xs text-zinc-500">
+              <p className="mt-1 text-xs text-ink/50">
                 {active.extraction_rules?.length
                   ? `${active.extraction_rules.length} regex rule(s) — used before LLM on matching docs.`
                   : 'No rules yet. After a successful extract, Document Memory auto-learns rules for the next same-layout file.'}
               </p>
               {active.extraction_rules?.length > 0 && (
-                <ul className="mt-2 max-h-40 overflow-auto space-y-1 text-xs font-mono text-zinc-600">
+                <ul className="mt-2 max-h-40 overflow-auto space-y-1 text-xs font-mono text-ink/70">
                   {active.extraction_rules.map((r, i) => (
                     <li key={i}>
                       {r.field}: {r.pattern.slice(0, 80)}
