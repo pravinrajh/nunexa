@@ -3,6 +3,7 @@
 import { FormEvent, useState } from 'react'
 import { signIn, signOut, useSession } from 'next-auth/react'
 import { ExtractPanel } from '@/frontend/extract-panel'
+import { TemplatesPanel } from '@/frontend/templates-panel'
 
 type Tab = 'extract' | 'templates' | 'settings'
 
@@ -187,12 +188,7 @@ function Dashboard({
         </div>
 
         {tab === 'extract' && <ExtractPanel />}
-        {tab === 'templates' && (
-          <Panel
-            title="Templates"
-            body="Create Invoice, PO, Receipt, KYC templates for your org. API + webhooks in P3–P4."
-          />
-        )}
+        {tab === 'templates' && <TemplatesPanel />}
         {tab === 'settings' && (
           <Panel
             title="Settings"

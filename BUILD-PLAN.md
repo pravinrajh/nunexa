@@ -127,15 +127,15 @@ OCRia-style Stage 0 + 1 in `apps/worker`.
 ## P3 — Templates + Document Memory
 
 ### Tasks
-1. [ ] Template CRUD + publish immutable version
-2. [ ] Sample → field pick → save
-3. [ ] DocumentMemory fingerprint + rules JSON
-4. [ ] Rules engine before LLM (T3)
-5. [ ] Auto-suggest rules after LLM success
+1. [x] Template CRUD + publish immutable version
+2. [x] Sample → field pick → save (template fields + draft editor; extract can attach template)
+3. [x] DocumentMemory fingerprint + rules JSON
+4. [x] Rules engine before LLM (T3)
+5. [x] Auto-suggest rules after LLM success (memory upsert)
 
 ### Acceptance
-- [ ] Org has Invoice + KYC templates
-- [ ] Repeat same-layout invoice can skip LLM when rules complete
+- [x] Org has Invoice + KYC templates (`GET /api/templates?seed=1`)
+- [x] Repeat same-layout invoice can skip LLM when rules complete (`scripts/smoke_p3_rules.py`)
 
 ---
 

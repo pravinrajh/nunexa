@@ -1,5 +1,5 @@
 """
-Nunexa worker — P2: classify + parse + field detect + Stage 3 extract.
+Nunexa worker — P3: classify + parse + field detect + rules (T3) + Stage 3 extract.
 """
 
 from __future__ import annotations
@@ -39,12 +39,55 @@ def _delete_original(storage_key: str) -> None:
         log.warning("could not delete original %s", storage_key, exc_info=True)
 
 
+def _merge_template_fields(detected: list, template_id: str | None) -> list:
+    if not template_id:
+        return detected
+    with db.connect() as conn:
+        row = conn.execute(
+            'SELECT "fieldsJson" FROM "Template" WHERE id = %s',
+            (template_id,),
+        ).fetchone()
+    if not row or not row.get("fieldsJson"):
+        return detected
+    try:
+        tfields = json.loads(row["fieldsJson"])
+    except json.JSONDecodeError:
+        return detected
+    if not isinstance(tfields, list):
+        return detected
+    by_name = {d.get("name"): d for d in detected if d.get("name")}
+    merged = list(detected)
+    for f in tfields:
+        name = f.get("name")
+        if not name:
+            continue
+        if name in by_name:
+            by_name[name]["required"] = bool(f.get("required"))
+            if f.get("description"):
+                by_name[name]["description"] = f["description"]
+            if f.get("type"):
+                by_name[name]["type"] = f["type"]
+        else:
+            merged.append(
+                {
+                    "name": name,
+                    "type": f.get("type") or "string",
+                    "required": bool(f.get("required")),
+                    "description": f.get("description") or name,
+                    "sample": None,
+                    "confidence": 0.5,
+                }
+            )
+    return merged
+
+
 def _process_parse(job: dict) -> None:
     job_id = job["id"]
     try:
         db.update_job(job_id, stage="parsing")
         result = process_job_record(job)
         detected = detect_fields(result["preview_markdown"])
+        detected = _merge_template_fields(detected, job.get("templateId"))
         db.update_job(
             job_id,
             status="awaiting_selection",
@@ -73,6 +116,26 @@ def _process_parse(job: dict) -> None:
         )
 
 
+def _load_template_rules(template_id: str | None) -> tuple[list, str | None]:
+    if not template_id:
+        return [], None
+    with db.connect() as conn:
+        row = conn.execute(
+            'SELECT "extractionRulesJson", "documentType" FROM "Template" WHERE id = %s',
+            (template_id,),
+        ).fetchone()
+    if not row:
+        return [], None
+    rules = []
+    if row.get("extractionRulesJson"):
+        try:
+            parsed = json.loads(row["extractionRulesJson"])
+            rules = parsed if isinstance(parsed, list) else parsed.get("extraction_rules", [])
+        except json.JSONDecodeError:
+            rules = []
+    return rules, row.get("documentType")
+
+
 def _process_extract(job: dict) -> None:
     job_id = job["id"]
     try:
@@ -82,7 +145,19 @@ def _process_extract(job: dict) -> None:
             (c.get("query") if isinstance(c, dict) else str(c)) for c in custom_raw
         ]
         preview = job.get("previewMarkdown") or ""
-        result = asyncio.run(run_extraction(preview, selected, custom_queries))
+        template_id = job.get("templateId")
+        template_rules, doc_type = _load_template_rules(template_id)
+        result = asyncio.run(
+            run_extraction(
+                preview,
+                selected,
+                custom_queries,
+                organization_id=job.get("organizationId"),
+                template_id=template_id,
+                template_rules=template_rules,
+                doc_type=doc_type,
+            )
+        )
 
         db.update_job(
             job_id,
@@ -103,9 +178,10 @@ def _process_extract(job: dict) -> None:
         if job.get("storageKey"):
             _delete_original(job["storageKey"])
         log.info(
-            "job %s extracted via %s fallback=%s",
+            "job %s extracted via %s rules=%s fallback=%s",
             job_id,
             result["llm_model_used"],
+            result.get("used_rules"),
             result["used_fallback"],
         )
     except Exception as e:  # noqa: BLE001
@@ -161,7 +237,7 @@ async def lifespan(app: FastAPI):
     await task
 
 
-app = FastAPI(title="Nunexa Worker", version="0.3.0", lifespan=lifespan)
+app = FastAPI(title="Nunexa Worker", version="0.4.0", lifespan=lifespan)
 
 
 @app.get("/health")
@@ -169,7 +245,7 @@ def health():
     return {
         "ok": True,
         "service": "nunexa-worker",
-        "phase": "P2",
+        "phase": "P3",
         "gemini": bool(os.environ.get("GEMINI_API_KEY")),
         "upload_dir": os.environ.get("LOCAL_UPLOAD_DIR"),
         "database": bool(os.environ.get("DATABASE_URL")),
@@ -192,4 +268,4 @@ def process_job(job_id: str, background: BackgroundTasks):
 
 @app.get("/")
 def root():
-    return {"product": "Nunexa", "phase": "P2"}
+    return {"product": "Nunexa", "phase": "P3"}

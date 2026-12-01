@@ -41,3 +41,4 @@ build/
 
 # docker volumes
 postgres-data/
+.neon

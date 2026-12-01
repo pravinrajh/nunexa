@@ -1,6 +1,8 @@
 # Sample documents (India golden set)
 
-Add permissioned test files here for P1–P6:
+- `sample_gst_invoice.txt` — synthetic GST layout for P3 rules smoke (`scripts/smoke_p3_rules.py`)
+
+Add more permissioned files for P1–P6:
 
 - GST invoices (digital PDF)
 - Scanned / camera photos

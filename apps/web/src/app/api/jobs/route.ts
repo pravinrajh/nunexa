@@ -69,6 +69,24 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: { code: 'NO_FILE', message: 'No file uploaded' } }, { status: 400 })
     }
 
+    const templateIdRaw = form.get('template_id')
+    let templateId: string | null = null
+    if (typeof templateIdRaw === 'string' && templateIdRaw.trim()) {
+      const tmpl = await db.template.findFirst({
+        where: {
+          id: templateIdRaw.trim(),
+          organizationId: organizationId!,
+        },
+      })
+      if (!tmpl) {
+        return NextResponse.json(
+          { error: { code: 'TEMPLATE_NOT_FOUND', message: 'Template not found for this org' } },
+          { status: 404 },
+        )
+      }
+      templateId = tmpl.id
+    }
+
     const mimeType = file.type || 'application/octet-stream'
     assertAllowedFile(mimeType, file.size)
     const buffer = Buffer.from(await file.arrayBuffer())
@@ -78,7 +96,8 @@ export async function POST(req: NextRequest) {
         organizationId: organizationId!,
         userId: userId ?? null,
         guestSessionId: guestSessionId ?? null,
-        channel: 'b2c',
+        templateId,
+        channel: templateId ? 'b2b' : 'b2c',
         mode: 'selected_fields',
         fileName: file.name,
         fileSize: file.size,

@@ -54,6 +54,8 @@ export function ExtractPanel() {
   const [customList, setCustomList] = useState<string[]>([])
   const [quota, setQuota] = useState<{ free_used: number; free_limit: number } | null>(null)
   const [history, setHistory] = useState<Array<{ id: string; fileName: string; status: string }>>([])
+  const [templates, setTemplates] = useState<Array<{ id: string; name: string; document_type: string; fields: DetectedField[] }>>([])
+  const [templateId, setTemplateId] = useState('')
 
   const poll = useCallback(async (id: string) => {
     const res = await fetch(`/api/jobs/${id}`)
@@ -84,9 +86,17 @@ export function ExtractPanel() {
     if (data.quota) setQuota(data.quota)
   }, [])
 
+  const loadTemplates = useCallback(async () => {
+    const res = await fetch('/api/templates?seed=1')
+    if (!res.ok) return
+    const data = await res.json()
+    setTemplates(data.templates ?? [])
+  }, [])
+
   useEffect(() => {
     loadHistory()
-  }, [loadHistory])
+    loadTemplates()
+  }, [loadHistory, loadTemplates])
 
   useEffect(() => {
     if (!jobId) return
@@ -118,6 +128,7 @@ export function ExtractPanel() {
     try {
       const body = new FormData()
       body.append('file', file)
+      if (templateId) body.append('template_id', templateId)
       const res = await fetch('/api/jobs', { method: 'POST', body })
       const data = await res.json()
       if (!res.ok) {
@@ -143,7 +154,11 @@ export function ExtractPanel() {
       const res = await fetch(`/api/jobs/${job.id}/confirm`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ selected_fields, custom_fields: customList }),
+        body: JSON.stringify({
+          selected_fields,
+          custom_fields: customList,
+          template_id: templateId || undefined,
+        }),
       })
       const data = await res.json()
       if (!res.ok) {
@@ -173,7 +188,7 @@ export function ExtractPanel() {
           <div>
             <h2 className="text-lg font-medium">Extract</h2>
             <p className="mt-1 text-sm text-zinc-600">
-              Upload → preview → select fields → AI fills JSON (Gemini Flash-Lite first). Export CSV / Excel / DOC.
+              Upload → preview → select fields → rules (T3) then AI. Export CSV / Excel / DOC.
             </p>
           </div>
           {quota && (
@@ -184,6 +199,30 @@ export function ExtractPanel() {
         </div>
 
         <div className="mt-4 flex flex-wrap items-center gap-3">
+          <label className="text-sm text-zinc-600">
+            Template{' '}
+            <select
+              value={templateId}
+              onChange={(e) => {
+                const id = e.target.value
+                setTemplateId(id)
+                const tmpl = templates.find((t) => t.id === id)
+                if (tmpl?.fields?.length) {
+                  const next: Record<string, boolean> = {}
+                  for (const f of tmpl.fields) next[f.name] = true
+                  setSelected(next)
+                }
+              }}
+              className="ml-1 rounded-md border border-zinc-300 px-2 py-1.5 text-sm"
+            >
+              <option value="">Auto-detect (B2C)</option>
+              {templates.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name} ({t.document_type})
+                </option>
+              ))}
+            </select>
+          </label>
           <input
             ref={inputRef}
             type="file"
@@ -205,6 +244,7 @@ export function ExtractPanel() {
               {job.status}
               {job.stage ? ` · ${job.stage}` : ''}
               {job.llm_model_used ? ` · ${job.llm_model_used}` : ''}
+              {job.llm_model_used?.startsWith('rules:') ? ' · no AI' : ''}
               {job.used_fallback ? ' · fallback' : ''}
             </span>
           )}
