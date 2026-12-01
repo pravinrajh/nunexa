@@ -22,6 +22,7 @@ load_dotenv(_ROOT / "apps" / "web" / ".env", override=False)
 from . import db  # noqa: E402
 from .detect_fields import detect_fields  # noqa: E402
 from .extract import run_extraction  # noqa: E402
+from .notify import notify_job_event  # noqa: E402
 from .pipeline import process_job_record, resolve_file, upload_root  # noqa: E402
 
 logging.basicConfig(level=logging.INFO)
@@ -81,6 +82,15 @@ def _merge_template_fields(detected: list, template_id: str | None) -> list:
     return merged
 
 
+def _has_selected_fields(job: dict) -> bool:
+    raw = job.get("selectedFieldsJson") or "[]"
+    try:
+        parsed = json.loads(raw)
+        return isinstance(parsed, list) and len(parsed) > 0
+    except json.JSONDecodeError:
+        return False
+
+
 def _process_parse(job: dict) -> None:
     job_id = job["id"]
     try:
@@ -88,22 +98,45 @@ def _process_parse(job: dict) -> None:
         result = process_job_record(job)
         detected = detect_fields(result["preview_markdown"])
         detected = _merge_template_fields(detected, job.get("templateId"))
-        db.update_job(
-            job_id,
-            status="awaiting_selection",
-            stage="awaiting_selection",
-            classificationJson=json.dumps(result["classification"]),
-            previewMarkdown=result["preview_markdown"],
-            detectedFieldsJson=json.dumps(detected),
-            pageCount=result["page_count"],
-            billablePages=result["billable_pages"],
-            ocrEngine=result["ocr_engine"],
-            totalProcessingMs=result["total_processing_ms"],
-            errorMessage=None,
-            errorCode=None,
-            completedAt=None,
-        )
-        log.info("job %s awaiting_selection (%s fields)", job_id, len(detected))
+        auto_extract = _has_selected_fields(job)
+        if auto_extract:
+            db.update_job(
+                job_id,
+                status="queued_extract",
+                stage="queued_extract",
+                classificationJson=json.dumps(result["classification"]),
+                previewMarkdown=result["preview_markdown"],
+                detectedFieldsJson=json.dumps(detected),
+                pageCount=result["page_count"],
+                billablePages=result["billable_pages"],
+                ocrEngine=result["ocr_engine"],
+                totalProcessingMs=result["total_processing_ms"],
+                errorMessage=None,
+                errorCode=None,
+                completedAt=None,
+            )
+            log.info("job %s auto queued_extract (%s fields)", job_id, len(detected))
+            claimed = db.claim_job(job_id, "queued_extract")
+            if claimed:
+                _process_extract(claimed)
+        else:
+            db.update_job(
+                job_id,
+                status="awaiting_selection",
+                stage="awaiting_selection",
+                classificationJson=json.dumps(result["classification"]),
+                previewMarkdown=result["preview_markdown"],
+                detectedFieldsJson=json.dumps(detected),
+                pageCount=result["page_count"],
+                billablePages=result["billable_pages"],
+                ocrEngine=result["ocr_engine"],
+                totalProcessingMs=result["total_processing_ms"],
+                errorMessage=None,
+                errorCode=None,
+                completedAt=None,
+            )
+            log.info("job %s awaiting_selection (%s fields)", job_id, len(detected))
+            notify_job_event(job_id, "extraction.review_required")
     except Exception as e:  # noqa: BLE001
         log.exception("job %s parse failed", job_id)
         db.update_job(
@@ -114,6 +147,7 @@ def _process_parse(job: dict) -> None:
             errorMessage=str(e)[:500],
             completedAt=datetime.now(timezone.utc),
         )
+        notify_job_event(job_id, "extraction.failed")
 
 
 def _load_template_rules(template_id: str | None) -> tuple[list, str | None]:
@@ -184,6 +218,7 @@ def _process_extract(job: dict) -> None:
             result.get("used_rules"),
             result["used_fallback"],
         )
+        notify_job_event(job_id, "extraction.completed")
     except Exception as e:  # noqa: BLE001
         log.exception("job %s extract failed", job_id)
         db.update_job(
@@ -194,6 +229,7 @@ def _process_extract(job: dict) -> None:
             errorMessage=str(e)[:500],
             completedAt=datetime.now(timezone.utc),
         )
+        notify_job_event(job_id, "extraction.failed")
 
 
 def _run_parse_job(job_id: str) -> None:
@@ -237,7 +273,7 @@ async def lifespan(app: FastAPI):
     await task
 
 
-app = FastAPI(title="Nunexa Worker", version="0.4.0", lifespan=lifespan)
+app = FastAPI(title="Nunexa Worker", version="0.5.0", lifespan=lifespan)
 
 
 @app.get("/health")
@@ -245,7 +281,7 @@ def health():
     return {
         "ok": True,
         "service": "nunexa-worker",
-        "phase": "P3",
+        "phase": "P4",
         "gemini": bool(os.environ.get("GEMINI_API_KEY")),
         "upload_dir": os.environ.get("LOCAL_UPLOAD_DIR"),
         "database": bool(os.environ.get("DATABASE_URL")),
@@ -268,4 +304,4 @@ def process_job(job_id: str, background: BackgroundTasks):
 
 @app.get("/")
 def root():
-    return {"product": "Nunexa", "phase": "P3"}
+    return {"product": "Nunexa", "phase": "P4"}

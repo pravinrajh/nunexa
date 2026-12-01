@@ -116,6 +116,7 @@ model Job {
   llmTokensOut     Int?
   usedFallback     Boolean   @default(false)
   customFieldAttemptsJson String?
+  webhookOverrideUrl String?
   errorMessage     String?
   errorCode        String?
   originalDeletedAt DateTime?
@@ -201,4 +202,21 @@ model DocumentMemory {
 
   @@index([fingerprint])
   @@index([organizationId])
+}
+
+model UsageLedger {
+  id               String   @id @default(cuid())
+  organizationId   String
+  userId           String?
+  templateId       String?
+  jobId            String
+  billablePages    Int      @default(1)
+  tierMixJson      String?
+  modelUsed        String?
+  costInrEstimate  Float?
+  createdAt        DateTime @default(now())
+
+  @@index([organizationId, createdAt])
+  @@index([templateId, createdAt])
+  @@index([jobId])
 }

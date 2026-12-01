@@ -4,6 +4,7 @@ import { FormEvent, useState } from 'react'
 import { signIn, signOut, useSession } from 'next-auth/react'
 import { ExtractPanel } from '@/frontend/extract-panel'
 import { TemplatesPanel } from '@/frontend/templates-panel'
+import { SettingsPanel } from '@/frontend/settings-panel'
 
 type Tab = 'extract' | 'templates' | 'settings'
 
@@ -189,23 +190,8 @@ function Dashboard({
 
         {tab === 'extract' && <ExtractPanel />}
         {tab === 'templates' && <TemplatesPanel />}
-        {tab === 'settings' && (
-          <Panel
-            title="Settings"
-            body={`Signed in as ${user?.email}. Org-scoped data isolation is active. API keys, retention, and billing come in later phases.`}
-          />
-        )}
+        {tab === 'settings' && <SettingsPanel email={user?.email} />}
       </main>
-    </div>
-  )
-}
-
-function Panel({ title, body }: { title: string; body: string }) {
-  return (
-    <div className="rounded-xl border border-zinc-200 bg-white p-6">
-      <h2 className="text-lg font-medium">{title}</h2>
-      <p className="mt-2 text-sm text-zinc-600">{body}</p>
-      <p className="mt-4 text-xs font-medium text-amber-700">P0 shell · feature work starts P1</p>
     </div>
   )
 }

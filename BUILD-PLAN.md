@@ -142,16 +142,16 @@ OCRia-style Stage 0 + 1 in `apps/worker`.
 ## P4 — Public API + webhooks
 
 ### Tasks
-1. [ ] API keys (hash; show once)
-2. [ ] `POST/GET /api/v1/extractions`, export
-3. [ ] Webhooks + HMAC
-4. [ ] Usage ledger per `template_id`
-5. [ ] Rate limit + curl docs page
+1. [x] API keys (hash; show once) — Settings + `/api/v1/api-keys`
+2. [x] `POST/GET /api/v1/extractions`, export, confirm-fields
+3. [x] Webhooks + HMAC (`X-Signature` / `X-Timestamp`)
+4. [x] Usage ledger per `template_id` (`UsageLedger` + `/api/v1/usage`)
+5. [x] Rate limit (60/min) + curl docs (`docs/API.md`, Settings panel)
 
 ### Acceptance
-- [ ] curl with key → 202 → completed JSON
-- [ ] webhook.site receives signed event
-- [ ] Revoked key → 401
+- [x] curl with key → 202 → completed JSON (`scripts/smoke_p4_api.py`)
+- [x] Signed webhook delivery (local receiver / webhook.site)
+- [x] Revoked key → 401
 
 ---
 
