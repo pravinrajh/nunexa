@@ -17,8 +17,9 @@ _MAX_TEXT_WINDOW = 500_000
 def validate_rule_pattern(pattern: str) -> bool:
     if not pattern or len(pattern) > _MAX_PATTERN_LEN:
         return False
-    # Reject nested unbounded quantifiers that commonly cause ReDoS
-    if re.search(r"(\.\*){2,}|\(\.\*\)\+|(\+\+|\*\*)", pattern):
+    # Reject nested / possessive unbounded quantifiers that commonly cause ReDoS
+    # (Python 3.11+ accepts possessive *+ / ++ / ?+ — still unsafe for memory rules.)
+    if re.search(r"(\.\*){2,}|\(\.\*\)\+|(\+\+|\*\*|[*?+]\+)", pattern):
         return False
     try:
         re.compile(pattern)
