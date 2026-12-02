@@ -23,6 +23,9 @@ type WebhookRow = {
 export function SettingsPanel({ email }: { email?: string | null }) {
   const [keys, setKeys] = useState<ApiKeyRow[]>([])
   const [hooks, setHooks] = useState<WebhookRow[]>([])
+  const [deliveries, setDeliveries] = useState<
+    Array<{ id: string; job_id: string; status: string; attempt: number; response_code: number | null; created_at: string }>
+  >([])
   const [newKeyName, setNewKeyName] = useState('')
   const [revealedKey, setRevealedKey] = useState<string | null>(null)
   const [hookUrl, setHookUrl] = useState('https://webhook.site/your-uuid')
@@ -52,11 +55,12 @@ export function SettingsPanel({ email }: { email?: string | null }) {
 
   const load = useCallback(async () => {
     setError(null)
-    const [k, w, u, b] = await Promise.all([
+    const [k, w, u, b, d] = await Promise.all([
       fetch('/api/v1/api-keys'),
       fetch('/api/v1/webhooks'),
       fetch('/api/v1/usage'),
       fetch('/api/billing/status'),
+      fetch('/api/v1/webhooks/deliveries'),
     ])
     if (k.ok) {
       const data = await k.json()
@@ -72,6 +76,10 @@ export function SettingsPanel({ email }: { email?: string | null }) {
     }
     if (b.ok) {
       setBilling(await b.json())
+    }
+    if (d.ok) {
+      const data = await d.json()
+      setDeliveries(data.deliveries ?? [])
     }
   }, [])
 
@@ -327,7 +335,8 @@ export function SettingsPanel({ email }: { email?: string | null }) {
       <div className="rounded-[28px] border border-ink/10 bg-card shadow-sheet p-6 space-y-3">
         <h3 className="font-display text-2xl">Where results should arrive</h3>
         <p className="text-xs text-ink/50">
-          HMAC: <code>X-Signature = sha256(HMAC(secret, timestamp + &quot;.&quot; + body))</code>
+          HMAC: <code>X-Signature = sha256(HMAC(secret, timestamp + &quot;.&quot; + body))</code>. Failed
+          deliveries retry up to 3 times with backoff.
         </p>
         <div className="flex flex-wrap gap-2">
           <input
@@ -363,6 +372,19 @@ export function SettingsPanel({ email }: { email?: string | null }) {
             </li>
           ))}
         </ul>
+        {deliveries.length > 0 && (
+          <div className="mt-4">
+            <h4 className="text-sm font-medium">Recent deliveries</h4>
+            <ul className="mt-2 max-h-40 overflow-auto space-y-1 text-xs text-ink/60">
+              {deliveries.slice(0, 15).map((row) => (
+                <li key={row.id}>
+                  {row.status} · attempt {row.attempt}
+                  {row.response_code != null ? ` · HTTP ${row.response_code}` : ''} · job {row.job_id.slice(0, 8)}…
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </div>
 
       <div className="rounded-[28px] border border-ink/10 bg-card shadow-sheet p-6 space-y-3">

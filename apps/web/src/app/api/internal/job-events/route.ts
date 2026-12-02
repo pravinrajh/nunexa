@@ -33,9 +33,14 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: { code: 'JOB_NOT_FOUND', message: 'Job not found' } }, { status: 404 })
   }
 
-  if (event === 'extraction.completed' || event === 'extraction.failed') {
+  if (
+    event === 'extraction.completed' ||
+    event === 'extraction.failed' ||
+    event === 'extraction.review_required'
+  ) {
     const existing = await db.usageLedger.findFirst({ where: { jobId } })
-    if (!existing) {
+    if (!existing && event !== 'extraction.failed') {
+      // Bill only when we produced an extract (completed or needs review)
       await recordUsage({
         organizationId: job.organizationId,
         userId: job.userId,
@@ -53,10 +58,15 @@ export async function POST(req: NextRequest) {
         }),
       })
     }
-    if (event === 'extraction.completed' && !job.retentionUntil) {
+    if (
+      (event === 'extraction.completed' || event === 'extraction.review_required') &&
+      !job.retentionUntil
+    ) {
       await setJobRetention(job.id, job.organizationId)
     }
   }
+
+  const validation = parseJson(job.validationJson) as { warnings?: string[] } | null
 
   await deliverJobWebhooks({
     organizationId: job.organizationId,
@@ -67,6 +77,7 @@ export async function POST(req: NextRequest) {
     classification: parseJson(job.classificationJson),
     data: parseJson(job.extractedJson),
     confidence: parseJson(job.confidenceJson),
+    warnings: validation?.warnings ?? [],
     error:
       event === 'extraction.failed'
         ? { code: job.errorCode, message: job.errorMessage }

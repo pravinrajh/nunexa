@@ -1,7 +1,16 @@
+import { unlink } from 'fs/promises'
+import path from 'path'
 import { db } from '@/backend/db'
 
 const STUCK_MINUTES = Number(process.env.STUCK_JOB_MINUTES || 30)
+/** Keep originals after extract so users can re-run fields; purge after this many hours. */
+const ORIGINAL_TTL_HOURS = Number(process.env.ORIGINAL_TTL_HOURS || 24)
 const ACTIVE = ['queued', 'processing', 'classifying', 'parsing', 'queued_extract', 'extracting']
+
+function uploadRoot() {
+  const raw = process.env.LOCAL_UPLOAD_DIR || './.tmp/uploads'
+  return path.isAbsolute(raw) ? raw : path.resolve(process.cwd(), '../..', raw)
+}
 
 /** Mark long-running jobs as failed (uses DB clock to avoid TZ skew). */
 export async function sweepStuckJobs(olderThanMinutes = STUCK_MINUTES) {
@@ -109,4 +118,48 @@ export async function setJobRetention(jobId: string, organizationId: string | nu
   const retentionUntil = new Date(Date.now() + days * 86400_000)
   await db.job.update({ where: { id: jobId }, data: { retentionUntil } })
   return retentionUntil
+}
+
+/** Safe delayed delete of original binaries after extract (default 24h). */
+export async function purgeExpiredOriginals(olderThanHours = ORIGINAL_TTL_HOURS) {
+  const hours = Math.max(1, Math.floor(olderThanHours))
+  const cutoff = new Date(Date.now() - hours * 3600_000)
+  const due = await db.job.findMany({
+    where: {
+      originalDeletedAt: null,
+      completedAt: { lte: cutoff },
+      status: { in: ['completed', 'review_required', 'failed'] },
+    },
+    select: { id: true, storageKey: true, organizationId: true },
+    take: 200,
+  })
+
+  let deleted = 0
+  for (const job of due) {
+    if (!job.storageKey) continue
+    const full = path.join(uploadRoot(), job.storageKey)
+    try {
+      await unlink(full)
+    } catch {
+      /* already gone */
+    }
+    await db.job.update({
+      where: { id: job.id },
+      data: { originalDeletedAt: new Date() },
+    })
+    if (job.organizationId) {
+      await db.auditLog.create({
+        data: {
+          organizationId: job.organizationId,
+          actorType: 'system',
+          action: 'job.original_purged',
+          resourceType: 'job',
+          resourceId: job.id,
+          metadataJson: JSON.stringify({ after_hours: hours }),
+        },
+      })
+    }
+    deleted += 1
+  }
+  return { candidates: due.length, deleted, older_than_hours: hours }
 }

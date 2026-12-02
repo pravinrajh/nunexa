@@ -120,6 +120,7 @@ model Job {
   webhookOverrideUrl String?
   errorMessage     String?
   errorCode        String?
+  retryCount       Int       @default(0)
   originalDeletedAt DateTime?
   retentionUntil   DateTime?
   totalProcessingMs Int?
@@ -166,8 +167,30 @@ model Webhook {
   createdAt        DateTime  @default(now())
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  deliveries   WebhookDelivery[]
 
   @@index([organizationId])
+}
+
+/** Delivery attempts — retries + audit for B2B integrators. */
+model WebhookDelivery {
+  id             String   @id @default(cuid())
+  organizationId String
+  webhookId      String?
+  jobId          String
+  event          String
+  url            String
+  attempt        Int      @default(1)
+  responseCode   Int?
+  status         String   // delivered | failed
+  errorMessage   String?
+  createdAt      DateTime @default(now())
+
+  webhook Webhook? @relation(fields: [webhookId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, createdAt])
+  @@index([jobId])
+  @@index([webhookId])
 }
 
 model AuditLog {

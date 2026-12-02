@@ -1,6 +1,9 @@
 import { createHmac, randomBytes } from 'crypto'
 import { db } from '@/backend/db'
 
+const MAX_ATTEMPTS = 3
+const BACKOFF_MS = [0, 800, 2500]
+
 export function generateWebhookSecret(): string {
   return `whsec_${randomBytes(24).toString('base64url')}`
 }
@@ -16,6 +19,28 @@ export type WebhookEventName =
   | 'extraction.failed'
   | 'extraction.review_required'
 
+function sleep(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+async function postOnce(
+  url: string,
+  rawBody: string,
+  headers: Record<string, string>,
+): Promise<{ code: number; error?: string }> {
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers,
+      body: rawBody,
+      signal: AbortSignal.timeout(10_000),
+    })
+    return { code: res.status }
+  } catch (e) {
+    return { code: 0, error: e instanceof Error ? e.message.slice(0, 200) : 'delivery_failed' }
+  }
+}
+
 export async function deliverJobWebhooks(opts: {
   organizationId: string
   jobId: string
@@ -28,7 +53,6 @@ export async function deliverJobWebhooks(opts: {
   warnings?: string[]
   error?: { code?: string | null; message?: string | null }
 }) {
-  const timestamp = Math.floor(Date.now() / 1000)
   const bodyObj = {
     event: opts.event,
     job_id: opts.jobId,
@@ -57,30 +81,76 @@ export async function deliverJobWebhooks(opts: {
   }
 
   for (const t of targets) {
-    const headers: Record<string, string> = {
-      'Content-Type': 'application/json',
-      'X-Timestamp': String(timestamp),
-      'User-Agent': 'Nunexa-Webhooks/1.0',
-    }
-    if (t.secret) {
-      headers['X-Signature'] = signWebhookPayload(t.secret, timestamp, rawBody)
-    }
-    let code = 0
-    try {
-      const res = await fetch(t.url, {
-        method: 'POST',
-        headers,
-        body: rawBody,
-        signal: AbortSignal.timeout(10_000),
+    let delivered = false
+    let lastCode = 0
+    let lastError: string | undefined
+
+    for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+      const wait = BACKOFF_MS[attempt - 1] ?? 2500
+      if (wait > 0) await sleep(wait)
+
+      const timestamp = Math.floor(Date.now() / 1000)
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        'X-Timestamp': String(timestamp),
+        'X-Attempt': String(attempt),
+        'User-Agent': 'Nunexa-Webhooks/1.1',
+      }
+      if (t.secret) {
+        headers['X-Signature'] = signWebhookPayload(t.secret, timestamp, rawBody)
+      }
+
+      const result = await postOnce(t.url, rawBody, headers)
+      lastCode = result.code
+      lastError = result.error
+      const ok = result.code >= 200 && result.code < 300
+
+      await db.webhookDelivery.create({
+        data: {
+          organizationId: opts.organizationId,
+          webhookId: t.id ?? null,
+          jobId: opts.jobId,
+          event: opts.event,
+          url: t.url,
+          attempt,
+          responseCode: result.code || null,
+          status: ok ? 'delivered' : 'failed',
+          errorMessage: ok ? null : result.error ?? `HTTP ${result.code || 0}`,
+        },
       })
-      code = res.status
-    } catch {
-      code = 0
+
+      if (ok) {
+        delivered = true
+        break
+      }
     }
+
     if (t.id) {
       await db.webhook.update({
         where: { id: t.id },
-        data: { lastTriggeredAt: new Date(), lastResponseCode: code || null },
+        data: {
+          lastTriggeredAt: new Date(),
+          lastResponseCode: lastCode || null,
+        },
+      })
+    }
+
+    if (!delivered && opts.organizationId) {
+      await db.auditLog.create({
+        data: {
+          organizationId: opts.organizationId,
+          actorType: 'system',
+          action: 'webhook.delivery_failed',
+          resourceType: 'job',
+          resourceId: opts.jobId,
+          metadataJson: JSON.stringify({
+            url: t.url,
+            event: opts.event,
+            last_response_code: lastCode,
+            error: lastError ?? null,
+            attempts: MAX_ATTEMPTS,
+          }),
+        },
       })
     }
   }

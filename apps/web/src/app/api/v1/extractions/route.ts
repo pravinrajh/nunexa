@@ -14,7 +14,7 @@ function parsePreferWait(req: NextRequest): number {
 
 async function waitForJob(jobId: string, organizationId: string, seconds: number) {
   const deadline = Date.now() + seconds * 1000
-  const terminal = new Set(['completed', 'failed', 'awaiting_selection'])
+  const terminal = new Set(['completed', 'failed', 'awaiting_selection', 'review_required'])
   while (Date.now() < deadline) {
     const job = await db.job.findFirst({ where: { id: jobId, organizationId } })
     if (job && terminal.has(job.status)) return job
@@ -107,7 +107,7 @@ export async function POST(req: NextRequest) {
     const waitSec = parsePreferWait(req)
     if (waitSec > 0) {
       const done = await waitForJob(job.id, orgId, waitSec)
-      if (done && ['completed', 'failed', 'awaiting_selection'].includes(done.status)) {
+      if (done && ['completed', 'failed', 'awaiting_selection', 'review_required'].includes(done.status)) {
         return NextResponse.json(serializeExtraction(done), {
           status: done.status === 'failed' ? 200 : 200,
         })

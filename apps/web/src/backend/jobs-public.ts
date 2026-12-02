@@ -39,7 +39,12 @@ export function serializeExtraction(job: {
     detected_fields: parseJson(job.detectedFieldsJson),
     data: parseJson(job.extractedJson),
     confidence: parseJson(job.confidenceJson),
-    validation: parseJson(job.validationJson) ?? { ok: job.status === 'completed', issues: [] },
+    validation: parseJson(job.validationJson) ?? {
+      ok: job.status === 'completed',
+      review_required: job.status === 'review_required',
+      warnings: [],
+      missing_required: [],
+    },
     model_used: job.llmModelUsed,
     used_fallback: job.usedFallback,
     billable_pages: job.billablePages,

@@ -13,6 +13,8 @@ from typing import Any
 
 import fitz  # PyMuPDF
 
+from .doc_type import classify_doc_type
+
 
 def upload_root() -> Path:
     raw = os.environ.get("LOCAL_UPLOAD_DIR", "./.tmp/uploads")
@@ -63,13 +65,15 @@ def classify_and_parse(path: Path, mime_type: str) -> dict[str, Any]:
             reasons.append("possible_handwriting")
         if prep_meta.get("deskew_degrees"):
             reasons.append("deskewed")
+        md = f"# Image OCR\n\n{text}" if text else "# Image OCR\n\n_(empty)_"
+        dtype = classify_doc_type(md)
         classification = {
             "source_type": "camera_capture" if "camera" in path.name.lower() else "image_upload",
-            "doc_type": "unknown",
-            "doc_type_confidence": 0.0,
+            "doc_type": dtype["doc_type"],
+            "doc_type_confidence": dtype["doc_type_confidence"],
             "page_count": 1,
             "ocr_page_count": 1,
-            "classifier_version": "p6-camera-1.0",
+            "classifier_version": "p7-safe-1.0",
             "preprocess": prep_meta,
             "handwriting_suspected": handwriting,
             "pages": [
@@ -84,7 +88,6 @@ def classify_and_parse(path: Path, mime_type: str) -> dict[str, Any]:
                 }
             ],
         }
-        md = f"# Image OCR\n\n{text}" if text else "# Image OCR\n\n_(empty)_"
         # Camera / photo uploads bill at 1.5× (ceil) per PlanLimit.cameraPageMultiplier
         mult = 1.5 if classification["source_type"] == "camera_capture" else 1.0
         billable = max(1, int(math.ceil(1 * mult)))
@@ -163,13 +166,15 @@ def classify_and_parse(path: Path, mime_type: str) -> dict[str, Any]:
     elif ocr_pages > 0:
         source_type = "pdf_mixed"
 
+    preview = "\n\n".join(markdown_parts)
+    dtype = classify_doc_type(preview)
     classification = {
         "source_type": source_type,
-        "doc_type": "unknown",
-        "doc_type_confidence": 0.0,
+        "doc_type": dtype["doc_type"],
+        "doc_type_confidence": dtype["doc_type_confidence"],
         "page_count": len(pages_out),
         "ocr_page_count": ocr_pages,
-        "classifier_version": "p1-pymupdf-1.0",
+        "classifier_version": "p7-safe-1.0",
         "pages": pages_out,
     }
 
@@ -178,7 +183,7 @@ def classify_and_parse(path: Path, mime_type: str) -> dict[str, Any]:
     classification["billable_pages"] = billable
     return {
         "classification": classification,
-        "preview_markdown": "\n\n".join(markdown_parts),
+        "preview_markdown": preview,
         "page_count": len(pages_out),
         "billable_pages": billable,
         "ocr_engine": engine_used if (any_ocr or ocr_pages) else "pymupdf",

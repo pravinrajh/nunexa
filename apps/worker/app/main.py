@@ -24,6 +24,7 @@ from .detect_fields import detect_fields  # noqa: E402
 from .extract import run_extraction  # noqa: E402
 from .notify import notify_job_event  # noqa: E402
 from .pipeline import process_job_record, resolve_file, upload_root  # noqa: E402
+from .validate_extract import validate_extraction  # noqa: E402
 
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("nunexa.worker")
@@ -205,32 +206,40 @@ def _process_extract(job: dict) -> None:
         except (json.JSONDecodeError, TypeError, ValueError):
             pass
 
+        selected = json.loads(job.get("selectedFieldsJson") or "[]")
+        validation = validate_extraction(result["extracted"], selected if isinstance(selected, list) else [])
+        # Safe: keep original file so user can re-extract with different fields.
+        # Ops retention cron deletes the binary later.
+        needs_review = bool(validation.get("review_required"))
+        status = "review_required" if needs_review else "completed"
+        stage = "review_required" if needs_review else "done"
+        event = "extraction.review_required" if needs_review else "extraction.completed"
+
         db.update_job(
             job_id,
-            status="completed",
-            stage="done",
+            status=status,
+            stage=stage,
             extractedJson=json.dumps(result["extracted"]),
             confidenceJson=json.dumps(confidence),
+            validationJson=json.dumps(validation),
             customFieldAttemptsJson=json.dumps(result["custom_attempts"]),
             llmModelUsed=result["llm_model_used"],
             llmTokensIn=result["tokens_in"],
             llmTokensOut=result["tokens_out"],
             usedFallback=result["used_fallback"],
             completedAt=datetime.now(timezone.utc),
-            originalDeletedAt=datetime.now(timezone.utc),
             errorMessage=None,
             errorCode=None,
         )
-        if job.get("storageKey"):
-            _delete_original(job["storageKey"])
         log.info(
-            "job %s extracted via %s rules=%s fallback=%s",
+            "job %s extracted via %s rules=%s fallback=%s review=%s",
             job_id,
             result["llm_model_used"],
             result.get("used_rules"),
             result["used_fallback"],
+            needs_review,
         )
-        notify_job_event(job_id, "extraction.completed")
+        notify_job_event(job_id, event)
     except Exception as e:  # noqa: BLE001
         log.exception("job %s extract failed", job_id)
         db.update_job(
