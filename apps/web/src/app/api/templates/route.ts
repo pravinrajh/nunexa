@@ -18,7 +18,7 @@ export async function GET(req: NextRequest) {
   const orgId = session.user.organizationId!
   const seed = req.nextUrl.searchParams.get('seed') === '1'
 
-  if (seed) {
+  if (seed && session.user.role === 'admin') {
     await ensureDefaultTemplates(orgId)
   }
 
@@ -36,6 +36,12 @@ export async function POST(req: NextRequest) {
   const session = await requireSession()
   if (!session) {
     return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Sign in required' } }, { status: 401 })
+  }
+  if (session.user.role !== 'admin') {
+    return NextResponse.json(
+      { error: { code: 'FORBIDDEN', message: 'Organization admin role required to create templates' } },
+      { status: 403 },
+    )
   }
 
   const body = await req.json().catch(() => ({}))

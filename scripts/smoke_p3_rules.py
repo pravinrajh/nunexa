@@ -58,7 +58,7 @@ def main() -> int:
     llmish = {
         "invoice_number": "INV-2024-0042",
         "invoice_date": "15/03/2024",
-        "gstin": "29AAAAA0000A1Z5",
+        "gstin": "29AAAAA0000A1ZY",
         "total_amount": "17700.00",
         "vendor_name": "Acme Traders Pvt Ltd",
     }

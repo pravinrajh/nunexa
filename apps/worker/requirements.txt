@@ -7,7 +7,12 @@ pymupdf==1.25.3
 Pillow==11.1.0
 psycopg[binary]==3.2.4
 python-dotenv==1.0.1
+# Gemini SDKs — prefer google-genai when installed; legacy kept for compatibility
 google-generativeai==0.8.4
+google-genai>=1.0.0,<2
+boto3>=1.35.0,<2
 # Optional OCR (install system tesseract for best results):
 pytesseract==0.3.13
+# Optional alternate OCR (OCR_PROVIDER=paddle) — not installed by default:
+# paddleocr
 

@@ -1,16 +1,19 @@
 import type { Metadata } from "next";
-import { Fraunces, Outfit } from "next/font/google";
+import { Public_Sans, Barlow } from "next/font/google";
 import { AuthProvider } from "@/frontend/auth-provider";
 import "./globals.css";
 
-const outfit = Outfit({
+/** ITAssetManagement_2026 Minimal UI fonts */
+const publicSans = Public_Sans({
   variable: "--font-sans",
   subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800"],
 });
 
-const fraunces = Fraunces({
+const barlow = Barlow({
   variable: "--font-display",
   subsets: ["latin"],
+  weight: ["500", "600", "700", "800"],
 });
 
 export const metadata: Metadata = {
@@ -26,9 +29,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body
-        className={`${outfit.variable} ${fraunces.variable} antialiased`}
-      >
+      <body className={`${publicSans.variable} ${barlow.variable} antialiased`}>
         <AuthProvider>{children}</AuthProvider>
       </body>
     </html>

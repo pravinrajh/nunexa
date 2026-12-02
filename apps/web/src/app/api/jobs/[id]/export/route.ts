@@ -1,79 +1,101 @@
 import { NextRequest, NextResponse } from 'next/server'
-import * as XLSX from 'xlsx'
-import { db } from '@/backend/db'
-import { requireSession } from '@/backend/session'
-import { toCsv, toJson } from '@/backend/export'
+import { requireAuthorizedJob } from '@/backend/job-access'
+import {
+  buildExportAttachmentHeader,
+  normalizeExportFormat,
+  toCsv,
+  toDocxBuffer,
+  toJson,
+  toXlsxBuffer,
+} from '@/backend/export'
+import { apiErrorResponse, getOrCreateRequestId, handleRouteError, withRequestIdHeader } from '@/backend/http'
 
 export async function GET(
   req: NextRequest,
   ctx: { params: Promise<{ id: string }> },
 ) {
-  const session = await requireSession()
+  const requestId = getOrCreateRequestId(req)
   const { id } = await ctx.params
-  const format = (req.nextUrl.searchParams.get('format') || 'json').toLowerCase()
+  const access = await requireAuthorizedJob(id)
+  if ('error' in access) return withRequestIdHeader(access.error, requestId)
+  const { job } = access
 
-  const job = await db.job.findFirst({
-    where: session?.user?.organizationId
-      ? { id, organizationId: session.user.organizationId }
-      : { id },
-  })
-  if (!job?.extractedJson) {
-    return NextResponse.json({ error: { code: 'NOT_READY', message: 'No extracted data' } }, { status: 404 })
-  }
-
-  const data = JSON.parse(job.extractedJson) as Record<string, unknown>
-  const base = job.fileName.replace(/\.[^.]+$/, '') || 'nunexa-export'
-
-  if (format === 'csv') {
-    return new NextResponse(toCsv(data), {
-      headers: {
-        'Content-Type': 'text/csv; charset=utf-8',
-        'Content-Disposition': `attachment; filename="${base}.csv"`,
-      },
+  const format = normalizeExportFormat(req.nextUrl.searchParams.get('format'))
+  if (!job.extractedJson) {
+    return apiErrorResponse({
+      code: 'NOT_READY',
+      message: 'No extracted data',
+      status: 404,
+      requestId,
     })
   }
 
-  if (format === 'xlsx') {
-    const flat: Record<string, unknown> = {}
-    for (const [k, v] of Object.entries(data)) {
-      if (k === '_confidence') continue
-      flat[k] = v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : v
+  let data: Record<string, unknown>
+  try {
+    data = JSON.parse(job.extractedJson) as Record<string, unknown>
+  } catch {
+    return apiErrorResponse({
+      code: 'INVALID_DATA',
+      message: 'Invalid extracted data',
+      status: 500,
+      requestId,
+    })
+  }
+
+  const commonHeaders = {
+    'Cache-Control': 'private, no-store',
+    'X-Content-Type-Options': 'nosniff',
+    'X-Request-Id': requestId,
+  }
+
+  try {
+    if (format === 'csv') {
+      return new NextResponse(toCsv(data), {
+        headers: {
+          ...commonHeaders,
+          'Content-Type': 'text/csv; charset=utf-8',
+          'Content-Disposition': buildExportAttachmentHeader(job.fileName, 'csv'),
+        },
+      })
     }
-    const sheet = XLSX.utils.json_to_sheet([flat])
-    const book = XLSX.utils.book_new()
-    XLSX.utils.book_append_sheet(book, sheet, 'Extract')
-    const buf = XLSX.write(book, { type: 'buffer', bookType: 'xlsx' }) as Buffer
-    return new NextResponse(new Uint8Array(buf), {
+
+    if (format === 'xlsx') {
+      const buf = await toXlsxBuffer(data, { sourceFileName: job.fileName })
+      return new NextResponse(new Uint8Array(buf), {
+        headers: {
+          ...commonHeaders,
+          'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          'Content-Disposition': buildExportAttachmentHeader(job.fileName, 'xlsx'),
+        },
+      })
+    }
+
+    if (format === 'docx') {
+      const buf = await toDocxBuffer(data, { sourceFileName: job.fileName })
+      return new NextResponse(new Uint8Array(buf), {
+        headers: {
+          ...commonHeaders,
+          'Content-Type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+          'Content-Disposition': buildExportAttachmentHeader(job.fileName, 'docx'),
+        },
+      })
+    }
+
+    return new NextResponse(toJson(data), {
       headers: {
-        'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        'Content-Disposition': `attachment; filename="${base}.xlsx"`,
+        ...commonHeaders,
+        'Content-Type': 'application/json; charset=utf-8',
+        'Content-Disposition': buildExportAttachmentHeader(job.fileName, 'json'),
       },
     })
-  }
-
-  if (format === 'docx' || format === 'doc') {
-    // Minimal Word-compatible HTML package
-    const rows = Object.entries(data)
-      .filter(([k]) => k !== '_confidence')
-      .map(([k, v]) => `<tr><td><b>${escapeHtml(k)}</b></td><td>${escapeHtml(String(v ?? ''))}</td></tr>`)
-      .join('')
-    const html = `<html><body><h1>Nunexa extract</h1><table>${rows}</table></body></html>`
-    return new NextResponse(html, {
-      headers: {
-        'Content-Type': 'application/msword',
-        'Content-Disposition': `attachment; filename="${base}.doc"`,
-      },
+  } catch (e) {
+    return handleRouteError(e, {
+      requestId,
+      route: '/api/jobs/[id]/export',
+      method: 'GET',
+      organizationId: job.organizationId,
+      jobId: job.id,
+      defaultMessage: 'Unable to export extraction result',
     })
   }
-
-  return new NextResponse(toJson(data), {
-    headers: {
-      'Content-Type': 'application/json',
-      'Content-Disposition': `attachment; filename="${base}.json"`,
-    },
-  })
-}
-
-function escapeHtml(s: string) {
-  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 }

@@ -17,9 +17,9 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def load_secret() -> str:
     for line in (ROOT / ".env").read_text().splitlines():
-        if line.startswith("INTERNAL_JOB_EVENT_SECRET=") or line.startswith("NEXTAUTH_SECRET="):
+        if line.startswith("INTERNAL_JOB_EVENT_SECRET=") or line.startswith("INTERNAL_SERVICE_SECRET="):
             return line.split("=", 1)[1].strip().strip('"')
-    return os.environ.get("NEXTAUTH_SECRET", "")
+    return os.environ.get("INTERNAL_JOB_EVENT_SECRET", "")
 
 
 def http_json(method, url, *, data=None, headers=None):

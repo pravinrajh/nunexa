@@ -15,11 +15,8 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const result = await requireApiAuth(req)
+  const result = await requireApiAuth(req, 'templates:write')
   if ('error' in result) return result.error
-  if (result.auth.kind === 'api_key' && !result.auth.scopes.has('templates:write')) {
-    return jsonError('FORBIDDEN', 'Missing scope: templates:write', 403)
-  }
 
   const body = await req.json().catch(() => ({}))
   const name = String(body.name || '').trim()

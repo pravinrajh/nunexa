@@ -6,10 +6,10 @@ export async function DELETE(
   req: NextRequest,
   ctx: { params: Promise<{ id: string }> },
 ) {
-  const result = await requireApiAuth(req)
+  const result = await requireApiAuth(req, 'keys:write')
   if ('error' in result) return result.error
-  if (result.auth.kind !== 'session') {
-    return jsonError('FORBIDDEN', 'Revoke API keys from the Settings UI (session)', 403)
+  if (result.auth.kind !== 'session' || result.auth.role !== 'admin') {
+    return jsonError('FORBIDDEN', 'Organization admin session required to revoke API keys', 403)
   }
 
   const { id } = await ctx.params
@@ -21,6 +21,17 @@ export async function DELETE(
   await db.apiKey.update({
     where: { id },
     data: { status: 'revoked' },
+  })
+  await db.auditLog.create({
+    data: {
+      organizationId: result.auth.organizationId,
+      actorId: result.auth.userId,
+      actorType: 'user',
+      action: 'api_key.revoked',
+      resourceType: 'api_key',
+      resourceId: id,
+      metadataJson: JSON.stringify({ key_prefix: row.keyPrefix }),
+    },
   })
   return NextResponse.json({ ok: true, id, status: 'revoked' })
 }

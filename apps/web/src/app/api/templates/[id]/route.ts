@@ -31,6 +31,12 @@ export async function PATCH(
   if (!session) {
     return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Sign in required' } }, { status: 401 })
   }
+  if (session.user.role !== 'admin') {
+    return NextResponse.json(
+      { error: { code: 'FORBIDDEN', message: 'Organization admin role required to update templates' } },
+      { status: 403 },
+    )
+  }
   const { id } = await ctx.params
   const row = await loadOwned(id, session.user.organizationId!)
   if (!row) {
@@ -82,6 +88,12 @@ export async function DELETE(
   const session = await requireSession()
   if (!session) {
     return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Sign in required' } }, { status: 401 })
+  }
+  if (session.user.role !== 'admin') {
+    return NextResponse.json(
+      { error: { code: 'FORBIDDEN', message: 'Organization admin role required to delete templates' } },
+      { status: 403 },
+    )
   }
   const { id } = await ctx.params
   const row = await loadOwned(id, session.user.organizationId!)

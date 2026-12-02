@@ -1,57 +1,212 @@
 'use client'
 
-import { FormEvent, useState } from 'react'
+import { FormEvent, useEffect, useId, useRef, useState } from 'react'
 import { signIn, signOut, useSession } from 'next-auth/react'
 import { ExtractPanel } from '@/frontend/extract-panel'
 import { TemplatesPanel } from '@/frontend/templates-panel'
 import { SettingsPanel } from '@/frontend/settings-panel'
+import { DocumentMemoryPanel } from '@/frontend/document-memory-panel'
+import { OrgPanel } from '@/frontend/org-panel'
+import { WorkflowsPanel } from '@/frontend/workflows-panel'
+import { ReviewPanel } from '@/frontend/review-panel'
+import { WorkspaceOverview } from '@/frontend/workspace-overview'
+import { btnPrimary, btnSecondary, focusRing, inputClass, Skeleton } from '@/frontend/ui'
+import { SlidingChipRow } from '@/frontend/sliding-chip-row'
 
-type Surface = 'studio' | 'documents' | 'business'
+type Surface = 'studio' | 'documents' | 'review' | 'business'
+type BusinessTab =
+  | 'overview'
+  | 'schemas'
+  | 'memory'
+  | 'workflows'
+  | 'team'
+  | 'keys'
+  | 'billing'
+  | 'usage'
+  | 'docs'
+
+const SURFACES: Surface[] = ['studio', 'documents', 'review', 'business']
+
+const BUSINESS_TABS: Array<{ id: BusinessTab; label: string; short?: string }> = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'schemas', label: 'Schemas' },
+  { id: 'memory', label: 'Memory' },
+  { id: 'workflows', label: 'Workflows', short: 'Flows' },
+  { id: 'team', label: 'Team & org', short: 'Team' },
+  { id: 'keys', label: 'Developer', short: 'Dev' },
+  { id: 'billing', label: 'Billing' },
+  { id: 'usage', label: 'Usage' },
+  { id: 'docs', label: 'API docs', short: 'Docs' },
+]
+
+function parseHash(): { surface: Surface; businessTab: BusinessTab } {
+  if (typeof window === 'undefined') return { surface: 'studio', businessTab: 'overview' }
+  const raw = window.location.hash.replace(/^#/, '')
+  if (!raw) return { surface: 'studio', businessTab: 'overview' }
+  const [surfaceRaw, tabRaw] = raw.split('/')
+  const surface = (SURFACES.includes(surfaceRaw as Surface) ? surfaceRaw : 'studio') as Surface
+  const businessTab = (BUSINESS_TABS.some((t) => t.id === tabRaw) ? tabRaw : 'overview') as BusinessTab
+  return { surface, businessTab }
+}
 
 export default function Home() {
   const { data: session, status } = useSession()
   const [surface, setSurface] = useState<Surface>('studio')
+  const [businessTab, setBusinessTab] = useState<BusinessTab>('overview')
   const [authOpen, setAuthOpen] = useState(false)
+  const [onboardingDismissed, setOnboardingDismissed] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [reviewJobId, setReviewJobId] = useState<string | null>(null)
+  const [isPlatformAdmin, setIsPlatformAdmin] = useState(false)
+
+  useEffect(() => {
+    const initial = parseHash()
+    setSurface(initial.surface)
+    setBusinessTab(initial.businessTab)
+    const onHash = () => {
+      const next = parseHash()
+      setSurface(next.surface)
+      setBusinessTab(next.businessTab)
+      setMenuOpen(false)
+    }
+    window.addEventListener('hashchange', onHash)
+    try {
+      setOnboardingDismissed(localStorage.getItem('nunexa_onboarding_dismissed') === '1')
+    } catch {
+      /* ignore */
+    }
+    return () => window.removeEventListener('hashchange', onHash)
+  }, [])
+
+  useEffect(() => {
+    if (!session?.user?.email) {
+      setIsPlatformAdmin(false)
+      return
+    }
+    let cancelled = false
+    ;(async () => {
+      try {
+        const res = await fetch('/api/platform/me')
+        if (!res.ok || cancelled) return
+        const data = await res.json()
+        if (!cancelled) setIsPlatformAdmin(Boolean(data.is_platform_admin))
+      } catch {
+        if (!cancelled) setIsPlatformAdmin(false)
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [session?.user?.email])
+
+  function go(next: Surface, tab?: BusinessTab) {
+    setSurface(next)
+    setMenuOpen(false)
+    if (next === 'business') {
+      const t = tab ?? businessTab
+      setBusinessTab(t)
+      window.location.hash = `business/${t}`
+    } else {
+      window.location.hash = next
+    }
+  }
 
   if (status === 'loading') {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-paper text-ink">
-        <p className="text-sm tracking-wide text-ink/60">Opening Nunexa…</p>
+      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-paper text-ink">
+        <Skeleton className="h-8 w-40" />
+        <p className="text-sm tracking-wide text-ink-muted" role="status">
+          Opening Nunexa…
+        </p>
       </div>
     )
   }
 
   const signedIn = Boolean(session)
+  const sessionKey = session?.user?.id ?? 'guest'
+  const orgLabel = session?.user?.organizationName
 
   return (
-    <div className="min-h-screen text-ink">
-      <header className="sticky top-0 z-20 border-b border-ink/10 bg-paper/85 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-4">
-          <button type="button" onClick={() => setSurface('studio')} className="text-left">
-            <div className="font-display text-2xl leading-none tracking-tight">Nunexa</div>
-            <div className="mt-1 text-[11px] uppercase tracking-[0.22em] text-gold">Document studio</div>
+    <div className="nx-atmosphere min-h-screen text-ink">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-raised focus:px-3 focus:py-2 focus:shadow-modal"
+      >
+        Skip to content
+      </a>
+      <header className="sticky top-0 z-20 border-b border-line bg-[color-mix(in_srgb,var(--nx-surface-raised)_88%,transparent)] backdrop-blur-xl">
+        <div className="nx-shell flex items-center justify-between gap-2 py-3 sm:gap-3 sm:py-3.5">
+          <button
+            type="button"
+            onClick={() => go('studio')}
+            className={`flex min-w-0 items-center gap-2 rounded-xl text-left sm:gap-3 ${focusRing}`}
+          >
+            <span className="nx-brand-mark" aria-hidden>
+              N
+            </span>
+            <span className="min-w-0">
+              <span className="block truncate font-display text-lg font-bold leading-none tracking-tight sm:text-xl">
+                Nunexa
+              </span>
+              <span className="mt-1 hidden text-[10px] font-bold uppercase tracking-[0.16em] text-ink-muted sm:block">
+                Document intelligence
+              </span>
+            </span>
           </button>
-          <nav className="hidden items-center gap-1 rounded-full border border-ink/10 bg-card p-1 sm:flex">
-            <NavButton active={surface === 'studio'} onClick={() => setSurface('studio')}>
-              Studio
-            </NavButton>
-            <NavButton active={surface === 'documents'} onClick={() => setSurface('documents')}>
-              Documents
-            </NavButton>
-            <NavButton active={surface === 'business'} onClick={() => setSurface('business')}>
-              Business
-            </NavButton>
+
+          <nav className="nx-nav-pill hidden md:block" aria-label="Primary">
+            <SlidingChipRow
+              activeKey={surface}
+              className="flex items-center gap-1"
+              pillClassName="shadow-soft"
+            >
+              <NavButton chip="studio" active={surface === 'studio'} onClick={() => go('studio')}>
+                Studio
+              </NavButton>
+              <NavButton
+                chip="documents"
+                active={surface === 'documents'}
+                onClick={() => go('documents')}
+              >
+                Documents
+              </NavButton>
+              <NavButton chip="review" active={surface === 'review'} onClick={() => go('review')}>
+                Review
+              </NavButton>
+              <NavButton chip="business" active={surface === 'business'} onClick={() => go('business')}>
+                Workspace
+              </NavButton>
+            </SlidingChipRow>
           </nav>
-          <div className="flex items-center gap-2 text-sm">
+
+          <div className="flex shrink-0 items-center gap-1.5 text-sm sm:gap-2">
+            <button
+              type="button"
+              className={`md:hidden ${btnSecondary} !min-h-9 !px-2.5 !text-xs`}
+              aria-expanded={menuOpen}
+              aria-controls="mobile-nav"
+              onClick={() => setMenuOpen((v) => !v)}
+            >
+              Menu
+            </button>
             {signedIn ? (
               <>
-                <span className="hidden max-w-[180px] truncate text-ink/60 md:inline">
+                <span className="hidden max-w-[180px] truncate text-ink-muted lg:inline">
+                  {orgLabel ? `${orgLabel} · ` : ''}
                   {session?.user?.email}
                 </span>
+                {isPlatformAdmin && (
+                  <a
+                    href="/admin"
+                    className={`${btnSecondary} !min-h-9 !px-3 !text-xs sm:!min-h-11 sm:!px-4 sm:!text-sm`}
+                  >
+                    Admin
+                  </a>
+                )}
                 <button
                   type="button"
                   onClick={() => signOut({ callbackUrl: '/' })}
-                  className="rounded-full border border-ink/15 px-3 py-1.5 hover:bg-card"
+                  className={`${btnSecondary} !min-h-9 !px-3 !text-xs sm:!min-h-11 sm:!px-4 sm:!text-sm`}
                 >
                   Sign out
                 </button>
@@ -60,50 +215,110 @@ export default function Home() {
               <button
                 type="button"
                 onClick={() => setAuthOpen(true)}
-                className="rounded-full bg-ink px-4 py-2 text-paper hover:bg-pine"
+                className={`${btnPrimary} !min-h-9 !px-3 !text-xs sm:!min-h-11 sm:!px-4 sm:!text-sm`}
               >
                 Sign in
               </button>
             )}
           </div>
         </div>
-        <div className="flex gap-2 overflow-auto px-5 pb-3 sm:hidden">
-          <NavButton active={surface === 'studio'} onClick={() => setSurface('studio')}>
-            Studio
-          </NavButton>
-          <NavButton active={surface === 'documents'} onClick={() => setSurface('documents')}>
-            Documents
-          </NavButton>
-          <NavButton active={surface === 'business'} onClick={() => setSurface('business')}>
-            Business
-          </NavButton>
-        </div>
+
+        {menuOpen && (
+          <div
+            id="mobile-nav"
+            className="border-t border-line bg-card px-4 py-3 md:hidden"
+            role="navigation"
+            aria-label="Primary mobile"
+          >
+            <div className="flex flex-col gap-1">
+              {(
+                [
+                  ['studio', 'Studio'],
+                  ['documents', 'Documents'],
+                  ['review', 'Review'],
+                  ['business', 'Workspace'],
+                ] as const
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-current={surface === id ? 'page' : undefined}
+                  onClick={() => go(id)}
+                  className={`rounded-lg px-3 py-2.5 text-left text-sm ${focusRing} ${
+                    surface === id ? 'bg-ink text-paper' : 'text-ink hover:bg-paper'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </header>
 
-      <main className="mx-auto max-w-6xl px-5 py-8">
+      <main id="main" className="nx-shell nx-surface-enter py-5 sm:py-8">
         {surface === 'studio' && (
           <>
             <StudioHero signedIn={signedIn} onSignIn={() => setAuthOpen(true)} />
-            <ExtractPanel view="studio" />
+            {signedIn && !onboardingDismissed && (
+              <OnboardingTips
+                onDismiss={() => {
+                  setOnboardingDismissed(true)
+                  try {
+                    localStorage.setItem('nunexa_onboarding_dismissed', '1')
+                  } catch {
+                    /* ignore */
+                  }
+                }}
+                onOpenBusiness={() => go('business', 'schemas')}
+              />
+            )}
+            <ExtractPanel key={`studio-${sessionKey}`} view="studio" />
           </>
         )}
         {surface === 'documents' &&
           (signedIn ? (
-            <ExtractPanel view="library" />
+            <ExtractPanel
+              key={`library-${sessionKey}-${reviewJobId || 'none'}`}
+              view="library"
+              openJobId={reviewJobId}
+            />
           ) : (
             <Gate
               title="Your extracted documents live here."
-              body="Guest tries are not kept on an account. Sign in and every result — invoice, receipt, purchase order, KYC — stays after the original file is deleted."
+              body="Guest tries are not kept on an account. Sign in to browse, review, export, or forget documents."
+              onSignIn={() => setAuthOpen(true)}
+            />
+          ))}
+        {surface === 'review' &&
+          (signedIn ? (
+            <ReviewPanel
+              onOpenJob={(id) => {
+                setReviewJobId(id)
+                go('documents')
+              }}
+            />
+          ) : (
+            <Gate
+              title="Review Center"
+              body="Sign in to triage awaiting fields, low-confidence extracts, and failures."
               onSignIn={() => setAuthOpen(true)}
             />
           ))}
         {surface === 'business' &&
           (signedIn ? (
-            <BusinessDesk email={session?.user?.email} />
+            <BusinessDesk
+              email={session?.user?.email}
+              orgName={orgLabel}
+              role={session?.user?.role}
+              tab={businessTab}
+              onTab={(t) => go('business', t)}
+              onOpenReview={() => go('review')}
+            />
           ) : (
             <Gate
               title="Connect Nunexa to your own system."
-              body="Store a schema for each document your company receives, create a key, and post files from your ERP, portal, or app. Sign in to configure it."
+              body="Schemas, team, API keys, billing, and usage need a signed-in organisation."
               onSignIn={() => setAuthOpen(true)}
             />
           ))}
@@ -114,21 +329,60 @@ export default function Home() {
   )
 }
 
+function OnboardingTips({
+  onDismiss,
+  onOpenBusiness,
+}: {
+  onDismiss: () => void
+  onOpenBusiness: () => void
+}) {
+  return (
+    <section className="nx-panel mb-5 px-5 py-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="nx-kicker nx-kicker-coral">Getting started</p>
+          <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-ink-secondary">
+            <li>Drop a PDF or photo in Studio and tick the fields you need.</li>
+            <li>Review low-confidence values, correct if needed, then export.</li>
+            <li>
+              For repeat company documents,{' '}
+              <button type="button" onClick={onOpenBusiness} className={`underline decoration-gold ${focusRing}`}>
+                publish a schema
+              </button>{' '}
+              and call the API.
+            </li>
+          </ol>
+        </div>
+        <button type="button" onClick={onDismiss} className={btnGhostCompact}>
+          Dismiss
+        </button>
+      </div>
+    </section>
+  )
+}
+
+const btnGhostCompact = `rounded-xl px-2.5 py-1.5 text-xs font-semibold text-ink-muted hover:bg-gold-soft hover:text-brand-blue ${focusRing}`
+
 function StudioHero({ signedIn, onSignIn }: { signedIn: boolean; onSignIn: () => void }) {
   return (
-    <section className="mb-8 text-center">
-      <p className="text-xs uppercase tracking-[0.28em] text-gold">For people, not dashboards</p>
-      <h1 className="mx-auto mt-3 max-w-3xl font-display text-4xl leading-[1.05] tracking-tight sm:text-6xl">
+    <section className="mb-5 text-center sm:mb-7">
+      <p className="nx-kicker justify-center">For people, not dashboards</p>
+      <h1 className="mx-auto mt-2 max-w-3xl font-display text-[1.75rem] font-bold leading-[1.12] tracking-[-0.03em] text-ink sm:mt-3 sm:text-4xl lg:text-5xl">
         Drop a document. Keep the fields.
       </h1>
-      <p className="mx-auto mt-4 max-w-xl text-base text-ink/70">
+      <span className="nx-hero-mark" aria-hidden />
+      <p className="mx-auto mt-3 max-w-xl px-1 text-sm leading-relaxed text-ink-secondary sm:mt-4 sm:text-[15px]">
         GST invoices, receipts, purchase orders, and KYC pages. Nunexa reads the file, you tick the
         fields, then you download Excel, CSV, or Word.
       </p>
       {!signedIn && (
-        <p className="mt-4 text-sm text-ink/60">
+        <p className="mt-3 text-sm text-ink-muted">
           One free try as a guest.{' '}
-          <button type="button" onClick={onSignIn} className="underline decoration-gold underline-offset-4">
+          <button
+            type="button"
+            onClick={onSignIn}
+            className={`font-semibold text-brand-blue underline decoration-brand-blue/35 underline-offset-4 ${focusRing}`}
+          >
             Create an account
           </button>{' '}
           for seven free extracts and a document shelf.
@@ -138,41 +392,89 @@ function StudioHero({ signedIn, onSignIn }: { signedIn: boolean; onSignIn: () =>
   )
 }
 
-function BusinessDesk({ email }: { email?: string | null }) {
+function BusinessDesk({
+  email,
+  orgName,
+  role,
+  tab,
+  onTab,
+  onOpenReview,
+}: {
+  email?: string | null
+  orgName?: string | null
+  role?: string | null
+  tab: BusinessTab
+  onTab: (t: BusinessTab) => void
+  onOpenReview: () => void
+}) {
   return (
-    <div className="space-y-8">
-      <section className="overflow-hidden rounded-[28px] bg-ink text-paper shadow-sheet">
-        <div className="grid gap-8 p-8 md:grid-cols-[1.2fr_0.8fr] md:p-10">
-          <div>
-            <p className="text-xs uppercase tracking-[0.28em] text-[#e7d3ae]">For companies</p>
-            <h1 className="mt-3 font-display text-4xl leading-tight tracking-tight sm:text-5xl">
-              Store each document type. Then point your system at it.
-            </h1>
-            <p className="mt-4 max-w-xl text-sm leading-relaxed text-paper/75">
-              A schema is the contract: invoice, purchase order, receipt, or KYC. Publish it once.
-              Your app sends the file with an API key. Nunexa returns JSON, or pushes it to your webhook.
-            </p>
-          </div>
-          <ol className="space-y-3 text-sm">
-            {[
-              ['01', 'Save a schema', 'Name the fields your system already expects.'],
-              ['02', 'Publish it', 'A published version does not change under a live integration.'],
-              ['03', 'Create a key', 'Shown once. Your server sends it as a Bearer token.'],
-              ['04', 'Receive the result', 'Poll the job, or let a signed webhook land in your app.'],
-            ].map(([n, title, body]) => (
-              <li key={n} className="flex gap-3 rounded-2xl bg-white/5 px-4 py-3">
-                <span className="font-display text-lg text-[#e7d3ae]">{n}</span>
-                <span>
-                  <span className="block font-medium">{title}</span>
-                  <span className="text-paper/65">{body}</span>
-                </span>
-              </li>
-            ))}
-          </ol>
-        </div>
-      </section>
-      <TemplatesPanel />
-      <SettingsPanel email={email} />
+    <div className="space-y-6">
+      {tab !== 'overview' && (
+        <header className="max-w-3xl">
+          <p className="nx-kicker">Workspace</p>
+          <h1 className="mt-1 font-display text-3xl font-bold tracking-tight sm:text-4xl">
+            {orgName || 'Organisation'}
+          </h1>
+          <p className="mt-2 text-sm text-ink-secondary">
+            Signed in{role ? ` as ${role}` : ''}
+            {email ? ` · ${email}` : ''}. Publish schemas, manage access, and connect your systems.
+          </p>
+        </header>
+      )}
+
+      <div
+        role="tablist"
+        aria-label="Workspace sections"
+        className="sticky top-[57px] z-10 -mx-4 border-b border-line bg-paper/90 px-4 py-2 backdrop-blur-md sm:mx-0 sm:rounded-2xl sm:border sm:bg-white/80 sm:px-1.5 sm:py-1.5"
+      >
+        <SlidingChipRow
+          activeKey={tab}
+          scroll
+          className="flex gap-1"
+          trackClassName="gap-1"
+          pillClassName="shadow-soft"
+        >
+          {BUSINESS_TABS.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              data-chip={t.id}
+              aria-selected={tab === t.id}
+              aria-pressed={tab === t.id}
+              onClick={() => onTab(t.id)}
+              className={`nx-chip relative z-[1] shrink-0 px-3 py-2 text-sm sm:px-3.5 ${focusRing} ${
+                tab === t.id ? 'is-active' : 'text-ink-muted hover:text-ink'
+              }`}
+            >
+              <span className="sm:hidden">{t.short || t.label}</span>
+              <span className="hidden sm:inline">{t.label}</span>
+            </button>
+          ))}
+        </SlidingChipRow>
+      </div>
+
+      <div role="tabpanel">
+        {tab === 'overview' && (
+          <WorkspaceOverview
+            orgName={orgName}
+            onNavigate={(t) => onTab(t as BusinessTab)}
+            onOpenReview={onOpenReview}
+          />
+        )}
+        {tab === 'schemas' && (
+          <TemplatesPanel canManage={role === 'admin' || role === 'owner'} />
+        )}
+        {tab === 'memory' && (
+          <DocumentMemoryPanel canManage={role === 'admin' || role === 'owner'} />
+        )}
+        {tab === 'workflows' && <WorkflowsPanel />}
+        {tab === 'team' && <OrgPanel canManage={role === 'admin' || role === 'owner'} />}
+        {tab === 'keys' && <SettingsPanel email={email} mode="keys" />}
+        {tab === 'billing' && <SettingsPanel email={email} mode="billing" />}
+        {tab === 'usage' && <SettingsPanel email={email} mode="usage" />}
+        {tab === 'docs' && <SettingsPanel email={email} mode="docs" />}
+      </div>
     </div>
   )
 }
@@ -187,14 +489,10 @@ function Gate({
   onSignIn: () => void
 }) {
   return (
-    <section className="mx-auto max-w-xl rounded-[28px] border border-ink/10 bg-card px-8 py-12 text-center shadow-sheet">
-      <h1 className="font-display text-4xl tracking-tight">{title}</h1>
-      <p className="mt-4 text-sm leading-relaxed text-ink/70">{body}</p>
-      <button
-        type="button"
-        onClick={onSignIn}
-        className="mt-6 rounded-full bg-ink px-5 py-2.5 text-sm text-paper hover:bg-pine"
-      >
+    <section className="mx-auto max-w-xl rounded-2xl border border-line bg-card px-8 py-12 text-center shadow-soft">
+      <h1 className="font-display text-3xl tracking-tight sm:text-4xl">{title}</h1>
+      <p className="mt-4 text-sm leading-relaxed text-ink-secondary">{body}</p>
+      <button type="button" onClick={onSignIn} className={`mt-6 ${btnPrimary}`}>
         Sign in to continue
       </button>
     </section>
@@ -202,10 +500,12 @@ function Gate({
 }
 
 function NavButton({
+  chip,
   active,
   onClick,
   children,
 }: {
+  chip: string
   active: boolean
   onClick: () => void
   children: React.ReactNode
@@ -213,9 +513,12 @@ function NavButton({
   return (
     <button
       type="button"
+      data-chip={chip}
       onClick={onClick}
-      className={`rounded-full px-4 py-1.5 text-sm ${
-        active ? 'bg-ink text-paper' : 'text-ink/70 hover:bg-ink/5'
+      aria-current={active ? 'page' : undefined}
+      aria-pressed={active}
+      className={`nx-chip relative z-[1] px-4 py-1.5 text-sm ${focusRing} ${
+        active ? 'is-active' : 'text-ink-muted hover:text-ink'
       }`}
     >
       {children}
@@ -224,6 +527,9 @@ function NavButton({
 }
 
 function AuthDialog({ onClose }: { onClose: () => void }) {
+  const titleId = useId()
+  const panelRef = useRef<HTMLDivElement>(null)
+  const firstFieldRef = useRef<HTMLInputElement>(null)
   const [mode, setMode] = useState<'signin' | 'signup'>('signin')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -231,6 +537,33 @@ function AuthDialog({ onClose }: { onClose: () => void }) {
   const [orgName, setOrgName] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    const prev = document.activeElement as HTMLElement | null
+    firstFieldRef.current?.focus()
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+      if (e.key !== 'Tab' || !panelRef.current) return
+      const focusable = panelRef.current.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+      )
+      if (focusable.length === 0) return
+      const first = focusable[0]
+      const last = focusable[focusable.length - 1]
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault()
+        last.focus()
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault()
+        first.focus()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      prev?.focus?.()
+    }
+  }, [onClose, mode])
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
@@ -261,49 +594,77 @@ function AuthDialog({ onClose }: { onClose: () => void }) {
       }
       onClose()
     } catch {
-      setError('Something went wrong')
+      setError('Unable to complete sign-in. Check your connection and try again.')
     } finally {
       setBusy(false)
     }
   }
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-ink/45 px-4" onClick={onClose}>
+    <div
+      className="fixed inset-0 z-40 flex items-end justify-center bg-ink/45 px-3 py-3 sm:items-center sm:px-4"
+      onClick={onClose}
+      role="presentation"
+    >
       <div
-        className="w-full max-w-md rounded-[28px] border border-ink/10 bg-card p-8 shadow-sheet"
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        className="nx-surface-enter max-h-[min(92vh,44rem)] w-full max-w-md overflow-y-auto rounded-2xl border border-line bg-raised p-5 shadow-modal sm:p-7"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mb-6 flex items-start justify-between gap-4">
-          <div>
-            <h2 className="font-display text-3xl tracking-tight">
+        <div className="mb-5 flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 id={titleId} className="font-display text-2xl font-bold tracking-tight sm:text-3xl">
               {mode === 'signup' ? 'Open an account' : 'Welcome back'}
             </h2>
-            <p className="mt-1 text-sm text-ink/60">Same login for the studio and the business desk.</p>
+            <p className="mt-1 text-sm text-ink-muted">Same login for the studio and the business desk.</p>
           </div>
-          <button type="button" onClick={onClose} className="text-sm text-ink/50 hover:text-ink">
+          <button type="button" onClick={onClose} className={btnGhostCompact}>
             Close
           </button>
         </div>
-        <div className="mb-4 flex gap-2 text-sm">
+        <SlidingChipRow
+          activeKey={mode}
+          className="mb-4 inline-flex gap-1 rounded-2xl border border-line bg-paper p-0.5 text-sm"
+          pillClassName="shadow-soft"
+          role="tablist"
+          aria-label="Auth mode"
+        >
           <button
             type="button"
-            className={`rounded-full px-3 py-1.5 ${mode === 'signin' ? 'bg-ink text-paper' : 'bg-paper text-ink'}`}
+            role="tab"
+            data-chip="signin"
+            aria-selected={mode === 'signin'}
+            className={`nx-chip px-3 py-1.5 ${focusRing} ${mode === 'signin' ? 'is-active' : ''}`}
+            aria-pressed={mode === 'signin'}
             onClick={() => setMode('signin')}
           >
             Sign in
           </button>
           <button
             type="button"
-            className={`rounded-full px-3 py-1.5 ${mode === 'signup' ? 'bg-ink text-paper' : 'bg-paper text-ink'}`}
+            role="tab"
+            data-chip="signup"
+            aria-selected={mode === 'signup'}
+            className={`nx-chip px-3 py-1.5 ${focusRing} ${mode === 'signup' ? 'is-active' : ''}`}
+            aria-pressed={mode === 'signup'}
             onClick={() => setMode('signup')}
           >
             Sign up
           </button>
-        </div>
+        </SlidingChipRow>
         <form onSubmit={onSubmit} className="space-y-3">
           {mode === 'signup' && (
             <>
-              <Field label="Name" value={name} onChange={setName} placeholder="Your name" />
+              <Field
+                label="Name"
+                value={name}
+                onChange={setName}
+                placeholder="Your name"
+                inputRef={firstFieldRef}
+              />
               <Field
                 label="Company"
                 value={orgName}
@@ -312,7 +673,15 @@ function AuthDialog({ onClose }: { onClose: () => void }) {
               />
             </>
           )}
-          <Field label="Email" type="email" value={email} onChange={setEmail} placeholder="you@company.com" required />
+          <Field
+            label="Email"
+            type="email"
+            value={email}
+            onChange={setEmail}
+            placeholder="you@company.com"
+            required
+            inputRef={mode === 'signin' ? firstFieldRef : undefined}
+          />
           <Field
             label="Password"
             type="password"
@@ -321,12 +690,12 @@ function AuthDialog({ onClose }: { onClose: () => void }) {
             placeholder={mode === 'signup' ? 'At least 8 characters' : 'Password'}
             required
           />
-          {error && <p className="text-sm text-red-700">{error}</p>}
-          <button
-            type="submit"
-            disabled={busy}
-            className="w-full rounded-full bg-ink px-4 py-2.5 text-sm text-paper hover:bg-pine disabled:opacity-60"
-          >
+          {error && (
+            <p className="text-sm text-[var(--nx-danger)]" role="alert">
+              {error}
+            </p>
+          )}
+          <button type="submit" disabled={busy} className={`w-full ${btnPrimary}`}>
             {busy ? 'Please wait…' : mode === 'signup' ? 'Create account' : 'Sign in'}
           </button>
         </form>
@@ -342,6 +711,7 @@ function Field({
   type = 'text',
   placeholder,
   required,
+  inputRef,
 }: {
   label: string
   value: string
@@ -349,17 +719,19 @@ function Field({
   type?: string
   placeholder?: string
   required?: boolean
+  inputRef?: React.RefObject<HTMLInputElement | null>
 }) {
   return (
     <label className="block text-sm">
-      <span className="mb-1 block text-ink/70">{label}</span>
+      <span className="mb-1 block text-ink-secondary">{label}</span>
       <input
+        ref={inputRef}
         type={type}
         value={value}
         required={required}
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
-        className="w-full rounded-2xl border border-ink/15 bg-paper px-3 py-2 text-sm outline-none focus:border-gold"
+        className={inputClass}
       />
     </label>
   )

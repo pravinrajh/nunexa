@@ -11,6 +11,12 @@ export async function POST(
   if (!session) {
     return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Sign in required' } }, { status: 401 })
   }
+  if (session.user.role !== 'admin') {
+    return NextResponse.json(
+      { error: { code: 'FORBIDDEN', message: 'Organization admin role required to publish templates' } },
+      { status: 403 },
+    )
+  }
   const { id } = await ctx.params
   const row = await db.template.findFirst({
     where: { id, organizationId: session.user.organizationId! },

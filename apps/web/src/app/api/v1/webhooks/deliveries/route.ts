@@ -1,30 +1,72 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { db } from '@/backend/db'
 import { requireApiAuth } from '@/backend/api-auth'
+import { db } from '@/backend/db'
+import { getOrCreateRequestId, handleRouteError, withRequestIdHeader } from '@/backend/http'
+import {
+  decodeCreatedAtCursor,
+  nextCursorFromRows,
+  parseCursorPagination,
+} from '@/backend/pagination'
 
-/** Recent webhook delivery attempts (session or API key). */
 export async function GET(req: NextRequest) {
-  const result = await requireApiAuth(req, 'webhooks:read')
-  if ('error' in result) return result.error
+  const requestId = getOrCreateRequestId(req)
+  const result = await requireApiAuth(req, { anyOf: ['webhooks:read', 'webhooks:write'] })
+  if ('error' in result) return withRequestIdHeader(result.error, requestId)
 
-  const rows = await db.webhookDelivery.findMany({
-    where: { organizationId: result.auth.organizationId },
-    orderBy: { createdAt: 'desc' },
-    take: 50,
-  })
+  try {
+    const { limit, cursor } = parseCursorPagination(req.nextUrl.searchParams)
+    const decoded = decodeCreatedAtCursor(cursor)
+    const status = req.nextUrl.searchParams.get('status')
+    const webhookId = req.nextUrl.searchParams.get('webhook_id')
+    const jobId = req.nextUrl.searchParams.get('job_id')
 
-  return NextResponse.json({
-    deliveries: rows.map((r) => ({
-      id: r.id,
-      job_id: r.jobId,
-      webhook_id: r.webhookId,
-      event: r.event,
-      url: r.url,
-      attempt: r.attempt,
-      response_code: r.responseCode,
-      status: r.status,
-      error_message: r.errorMessage,
-      created_at: r.createdAt,
-    })),
-  })
+    const rows = await db.webhookDelivery.findMany({
+      where: {
+        organizationId: result.auth.organizationId,
+        ...(status ? { status } : {}),
+        ...(webhookId ? { webhookId } : {}),
+        ...(jobId ? { jobId } : {}),
+        ...(decoded
+          ? {
+              OR: [
+                { createdAt: { lt: decoded.createdAt } },
+                { createdAt: decoded.createdAt, id: { lt: decoded.id } },
+              ],
+            }
+          : {}),
+      },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: limit,
+    })
+
+    return withRequestIdHeader(
+      NextResponse.json({
+        deliveries: rows.map((r) => ({
+          id: r.id,
+          job_id: r.jobId,
+          webhook_id: r.webhookId,
+          event_type: r.eventType,
+          target_url: r.targetUrl,
+          status: r.status,
+          attempt_count: r.attemptCount,
+          max_attempts: r.maxAttempts,
+          last_status_code: r.lastStatusCode,
+          last_error: r.lastError,
+          next_attempt_at: r.nextAttemptAt,
+          delivered_at: r.deliveredAt,
+          created_at: r.createdAt,
+        })),
+        next_cursor: nextCursorFromRows(rows, limit),
+      }),
+      requestId,
+    )
+  } catch (e) {
+    return handleRouteError(e, {
+      requestId,
+      route: '/api/v1/webhooks/deliveries',
+      method: 'GET',
+      organizationId: result.auth.organizationId,
+      defaultMessage: 'Unable to list webhook deliveries',
+    })
+  }
 }

@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/backend/db'
-import { requireSession } from '@/backend/session'
+import { findInvoiceBusinessDuplicate } from '@/backend/duplicates'
+import { requireAuthorizedJob } from '@/backend/job-access'
+import { assertCapability } from '@/backend/rbac'
 import { validateExtraction } from '@/backend/validation'
 
 function parseJson(raw: string | null) {
@@ -12,22 +14,28 @@ function parseJson(raw: string | null) {
   }
 }
 
-async function loadJob(id: string, organizationId?: string) {
-  return organizationId
-    ? db.job.findFirst({ where: { id, organizationId } })
-    : db.job.findFirst({ where: { id } })
-}
-
 export async function GET(
   _req: NextRequest,
   ctx: { params: Promise<{ id: string }> },
 ) {
-  const session = await requireSession()
   const { id } = await ctx.params
+  const access = await requireAuthorizedJob(id)
+  if ('error' in access) return access.error
+  const { job } = access
 
-  const job = await loadJob(id, session?.user?.organizationId)
-  if (!job) {
-    return NextResponse.json({ error: { code: 'JOB_NOT_FOUND', message: 'Job not found' } }, { status: 404 })
+  const confidence = parseJson(job.confidenceJson) as Record<string, unknown> | null
+  const extracted = parseJson(job.extractedJson) as Record<string, unknown> | null
+  const validation =
+    parseJson(job.validationJson) ||
+    (confidence && typeof confidence === 'object' ? confidence._validation ?? null : null)
+
+  let businessDuplicate = null
+  if (job.organizationId && ['completed', 'review_required'].includes(job.status) && extracted) {
+    businessDuplicate = await findInvoiceBusinessDuplicate({
+      organizationId: job.organizationId,
+      extracted,
+      excludeJobId: job.id,
+    })
   }
 
   return NextResponse.json({
@@ -38,13 +46,14 @@ export async function GET(
     mime_type: job.mimeType,
     page_count: job.pageCount,
     billable_pages: job.billablePages,
+    content_sha256: job.contentSha256 ?? null,
     classification: parseJson(job.classificationJson),
     preview_markdown: job.previewMarkdown,
     detected_fields: parseJson(job.detectedFieldsJson),
     selected_fields: parseJson(job.selectedFieldsJson),
-    extracted: parseJson(job.extractedJson),
-    confidence: parseJson(job.confidenceJson),
-    validation: parseJson(job.validationJson),
+    extracted,
+    validation,
+    confidence,
     custom_field_attempts: parseJson(job.customFieldAttemptsJson),
     ocr_engine: job.ocrEngine,
     llm_model_used: job.llmModelUsed,
@@ -60,6 +69,19 @@ export async function GET(
     total_processing_ms: job.totalProcessingMs,
     created_at: job.createdAt,
     completed_at: job.completedAt,
+    ...(businessDuplicate
+      ? {
+          business_duplicate: {
+            prior_job_id: businessDuplicate.id,
+            prior_file_name: businessDuplicate.file_name,
+            prior_created_at: businessDuplicate.created_at,
+            match: businessDuplicate.match,
+            invoice_number: businessDuplicate.invoice_number,
+            message:
+              'Possible duplicate invoice (same number + GSTIN/vendor) already extracted for this organisation.',
+          },
+        }
+      : {}),
   })
 }
 
@@ -68,11 +90,16 @@ export async function PATCH(
   req: NextRequest,
   ctx: { params: Promise<{ id: string }> },
 ) {
-  const session = await requireSession()
   const { id } = await ctx.params
-  const job = await loadJob(id, session?.user?.organizationId)
-  if (!job) {
-    return NextResponse.json({ error: { code: 'JOB_NOT_FOUND', message: 'Job not found' } }, { status: 404 })
+  const access = await requireAuthorizedJob(id)
+  if ('error' in access) return access.error
+  const { job, actor } = access
+
+  if (actor.kind === 'org') {
+    const cap = assertCapability(actor.role, 'jobs.write')
+    if (!cap.ok) {
+      return NextResponse.json({ error: { code: cap.code, message: cap.message } }, { status: 403 })
+    }
   }
 
   if (!['completed', 'review_required'].includes(job.status)) {
@@ -115,7 +142,7 @@ export async function PATCH(
     await db.auditLog.create({
       data: {
         organizationId: job.organizationId,
-        actorId: session?.user?.id,
+        actorId: actor.kind === 'org' ? actor.userId : null,
         actorType: 'user',
         action: 'job.extracted_corrected',
         resourceType: 'job',

@@ -1,18 +1,13 @@
-import { unlink } from 'fs/promises'
-import path from 'path'
 import { db } from '@/backend/db'
+import { releaseQuotaReservation } from '@/backend/quota'
+import { deleteStorageObjectWithFallback } from '@/backend/storage'
 
 const STUCK_MINUTES = Number(process.env.STUCK_JOB_MINUTES || 30)
 /** Keep originals after extract so users can re-run fields; purge after this many hours. */
 const ORIGINAL_TTL_HOURS = Number(process.env.ORIGINAL_TTL_HOURS || 24)
 const ACTIVE = ['queued', 'processing', 'classifying', 'parsing', 'queued_extract', 'extracting']
 
-function uploadRoot() {
-  const raw = process.env.LOCAL_UPLOAD_DIR || './.tmp/uploads'
-  return path.isAbsolute(raw) ? raw : path.resolve(process.cwd(), '../..', raw)
-}
-
-/** Mark long-running jobs as failed (uses DB clock to avoid TZ skew). */
+/** Mark long-running jobs as failed (uses DB clock to avoid TZ skew) and release held quota reservations. */
 export async function sweepStuckJobs(olderThanMinutes = STUCK_MINUTES) {
   const mins = Math.max(1, Math.floor(olderThanMinutes))
   // timestamp without time zone — compare with Postgres NOW() to avoid Node TZ skew
@@ -30,6 +25,7 @@ export async function sweepStuckJobs(olderThanMinutes = STUCK_MINUTES) {
   )
 
   let updated = 0
+  let reservationsReleased = 0
   for (const job of stuck) {
     await db.job.update({
       where: { id: job.id },
@@ -41,6 +37,13 @@ export async function sweepStuckJobs(olderThanMinutes = STUCK_MINUTES) {
         completedAt: new Date(),
       },
     })
+    const rel = await releaseQuotaReservation({
+      jobId: job.id,
+      reason: 'STUCK_JOB',
+    })
+    if (!rel.alreadyReleased) {
+      reservationsReleased += 1
+    }
     if (job.organizationId) {
       await db.auditLog.create({
         data: {
@@ -49,18 +52,27 @@ export async function sweepStuckJobs(olderThanMinutes = STUCK_MINUTES) {
           action: 'job.stuck_swept',
           resourceType: 'job',
           resourceId: job.id,
-          metadataJson: JSON.stringify({ previous_status: job.status }),
+          metadataJson: JSON.stringify({
+            previous_status: job.status,
+            quota_released: !rel.alreadyReleased,
+          }),
         },
       })
     }
     updated += 1
   }
-  return { scanned: stuck.length, updated, older_than_minutes: mins }
+  return {
+    scanned: stuck.length,
+    updated,
+    reservations_released: reservationsReleased,
+    older_than_minutes: mins,
+  }
 }
 
-/** Clear extracted payloads past retention (keep job shell for audit). */
+/** Clear extracted payloads and any lingering stored originals past retention (keep job shell for audit). */
 export async function purgeExpiredExtractions() {
   const now = new Date()
+  const fallbackCutoff = new Date(Date.now() - 90 * 86400_000)
   const due = await db.job.findMany({
     where: {
       OR: [
@@ -69,19 +81,35 @@ export async function purgeExpiredExtractions() {
           AND: [
             { completedAt: { not: null } },
             { extractedJson: { not: null } },
-            // fallback: completed > 90d ago with null retentionUntil
-            { retentionUntil: null, completedAt: { lte: new Date(Date.now() - 90 * 86400_000) } },
+            { retentionUntil: null, completedAt: { lte: fallbackCutoff } },
           ],
         },
       ],
     },
-    select: { id: true, organizationId: true, extractedJson: true },
+    select: {
+      id: true,
+      organizationId: true,
+      extractedJson: true,
+      storageKey: true,
+      originalDeletedAt: true,
+    },
     take: 500,
   })
 
   let purged = 0
+  let originalsDeleted = 0
   for (const job of due) {
-    if (!job.extractedJson) continue
+    const hasExtracted = Boolean(job.extractedJson)
+    const hasLingeringOriginal =
+      !job.originalDeletedAt && Boolean(job.storageKey) && job.storageKey !== 'pending'
+    if (!hasExtracted && !hasLingeringOriginal) continue
+
+    let deletedOriginalNow = false
+    if (hasLingeringOriginal) {
+      deletedOriginalNow = await deleteStorageObjectWithFallback(job.storageKey).catch(() => false)
+      if (deletedOriginalNow) originalsDeleted += 1
+    }
+
     await db.job.update({
       where: { id: job.id },
       data: {
@@ -91,6 +119,7 @@ export async function purgeExpiredExtractions() {
         detectedFieldsJson: null,
         classificationJson: null,
         customFieldAttemptsJson: null,
+        ...(hasLingeringOriginal ? { originalDeletedAt: new Date() } : {}),
       },
     })
     if (job.organizationId) {
@@ -101,12 +130,13 @@ export async function purgeExpiredExtractions() {
           action: 'job.retention_purged',
           resourceType: 'job',
           resourceId: job.id,
+          metadataJson: JSON.stringify({ deleted_original: deletedOriginalNow }),
         },
       })
     }
     purged += 1
   }
-  return { candidates: due.length, purged }
+  return { candidates: due.length, purged, originals_deleted: originalsDeleted }
 }
 
 export async function setJobRetention(jobId: string, organizationId: string | null | undefined) {
@@ -137,11 +167,9 @@ export async function purgeExpiredOriginals(olderThanHours = ORIGINAL_TTL_HOURS)
   let deleted = 0
   for (const job of due) {
     if (!job.storageKey) continue
-    const full = path.join(uploadRoot(), job.storageKey)
-    try {
-      await unlink(full)
-    } catch {
-      /* already gone */
+    if (job.storageKey !== 'pending') {
+      // Provider-aware delete (local disk or object storage); already-gone objects are fine.
+      await deleteStorageObjectWithFallback(job.storageKey).catch(() => false)
     }
     await db.job.update({
       where: { id: job.id },

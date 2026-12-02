@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/backend/db'
-import { requireSession } from '@/backend/session'
+import { triggerWorkerJob } from '@/backend/internal-auth'
+import { requireAuthorizedJob } from '@/backend/job-access'
+import { assertCapability } from '@/backend/rbac'
 
 const MAX_RETRIES = 3
 
@@ -14,16 +16,17 @@ export async function POST(
   req: NextRequest,
   ctx: { params: Promise<{ id: string }> },
 ) {
-  const session = await requireSession()
   const { id } = await ctx.params
+  // Strictly scoped to the caller's org or guest session (never an unscoped lookup).
+  const access = await requireAuthorizedJob(id)
+  if ('error' in access) return access.error
+  const { job, actor } = access
 
-  const job = await db.job.findFirst({
-    where: session?.user?.organizationId
-      ? { id, organizationId: session.user.organizationId }
-      : { id },
-  })
-  if (!job) {
-    return NextResponse.json({ error: { code: 'JOB_NOT_FOUND', message: 'Job not found' } }, { status: 404 })
+  if (actor.kind === 'org') {
+    const cap = assertCapability(actor.role, 'jobs.write')
+    if (!cap.ok) {
+      return NextResponse.json({ error: { code: cap.code, message: cap.message } }, { status: 403 })
+    }
   }
 
   if ((job.retryCount ?? 0) >= MAX_RETRIES) {
@@ -149,8 +152,7 @@ export async function POST(
 
   await db.job.update({ where: { id }, data })
 
-  const workerUrl = process.env.WORKER_URL ?? 'http://localhost:8000'
-  fetch(`${workerUrl}/jobs/${id}/process`, { method: 'POST' }).catch(() => {})
+  triggerWorkerJob(id)
 
   return NextResponse.json({ job_id: id, status: nextStatus, retry_count: (job.retryCount ?? 0) + 1 }, { status: 202 })
 }

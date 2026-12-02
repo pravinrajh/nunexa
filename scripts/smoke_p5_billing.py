@@ -116,7 +116,8 @@ def main() -> int:
         return 1
     except urllib.error.HTTPError as e:
         payload = json.loads(e.read())
-        if e.code != 402 or payload.get("error", {}).get("code") != "QUOTA_EXCEEDED":
+        err_code = payload.get("error", {}).get("code")
+        if e.code != 402 or err_code not in ("INSUFFICIENT_QUOTA", "QUOTA_EXCEEDED"):
             print("FAIL free exhaust", e.code, payload)
             return 1
         if not payload.get("error", {}).get("checkout"):

@@ -1,6 +1,7 @@
 """
 T3 rules engine — regex extraction, no AI.
 Also generates rule candidates after a successful LLM/heuristic extract.
+Protects against catastrophic backtracking with bounded match windows.
 """
 
 from __future__ import annotations
@@ -8,13 +9,36 @@ from __future__ import annotations
 import re
 from typing import Any
 
+# Soft limit: reject absurdly long patterns / catastrophic constructs
+_MAX_PATTERN_LEN = 500
+_MAX_TEXT_WINDOW = 500_000
 
-def apply_rules(text: str, rules: list[dict[str, Any]], required_fields: list[str] | None = None) -> dict[str, Any] | None:
+
+def validate_rule_pattern(pattern: str) -> bool:
+    if not pattern or len(pattern) > _MAX_PATTERN_LEN:
+        return False
+    # Reject nested unbounded quantifiers that commonly cause ReDoS
+    if re.search(r"(\.\*){2,}|\(\.\*\)\+|(\+\+|\*\*)", pattern):
+        return False
+    try:
+        re.compile(pattern)
+    except re.error:
+        return False
+    return True
+
+
+def apply_rules(
+    text: str,
+    rules: list[dict[str, Any]],
+    required_fields: list[str] | None = None,
+) -> dict[str, Any] | None:
     """
     Returns extracted dict + _confidence if all required fields found; else None (fall through to LLM).
     """
     if not rules:
         return None
+    # Bound text size to limit catastrophic match time
+    haystack = (text or "")[:_MAX_TEXT_WINDOW]
     data: dict[str, Any] = {}
     confidence: dict[str, float] = {}
     for rule in rules:
@@ -22,9 +46,11 @@ def apply_rules(text: str, rules: list[dict[str, Any]], required_fields: list[st
         pattern = rule.get("pattern")
         if not field or not pattern:
             continue
+        if not validate_rule_pattern(str(pattern)):
+            continue
         group = int(rule.get("group") or 1)
         try:
-            m = re.search(pattern, text, re.I | re.M)
+            m = re.search(pattern, haystack, re.I | re.M)
         except re.error:
             continue
         if not m:
@@ -35,7 +61,13 @@ def apply_rules(text: str, rules: list[dict[str, Any]], required_fields: list[st
             continue
         val = _transform((raw or "").strip(), rule.get("transform"))
         data[field] = val
-        confidence[field] = 0.92
+        provenance = rule.get("provenance") or "rules"
+        if provenance == "template":
+            confidence[field] = 0.93
+        elif provenance == "document_memory":
+            confidence[field] = 0.90
+        else:
+            confidence[field] = 0.92
 
     need = required_fields or [r.get("field") for r in rules if r.get("field")]
     need = [n for n in need if n]
@@ -63,7 +95,6 @@ def generate_rules_from_extraction(
         # Find value in text and capture a short label before it
         idx = text.lower().find(sval.lower())
         if idx < 0:
-            # try without commas for numbers
             sval2 = sval.replace(",", "")
             idx = text.lower().find(sval2.lower())
             if idx >= 0:
@@ -75,8 +106,9 @@ def generate_rules_from_extraction(
         if not label_m:
             continue
         label = label_m.group(1).strip()
-        # Escape label; value capture is generic non-newline
         pattern = re.escape(label) + r"\s*[:\-]?\s*(.+?)(?:\s*$|\n)"
+        if not validate_rule_pattern(pattern):
+            continue
         transform = None
         if field.endswith("amount") or field in {"subtotal", "cgst", "sgst", "igst", "total_amount"}:
             transform = "remove_commas"
@@ -87,6 +119,7 @@ def generate_rules_from_extraction(
                 "group": 1,
                 "transform": transform,
                 "description": f"Auto from label '{label}'",
+                "provenance": "document_memory",
             }
         )
     return rules

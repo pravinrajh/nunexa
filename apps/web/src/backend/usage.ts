@@ -1,6 +1,10 @@
 import { db } from '@/backend/db'
-import { consumePages, estimateCostInr } from '@/backend/billing'
+import { paiseToInr } from '@/backend/ledger'
+import { commitQuotaReservation } from '@/backend/quota'
 
+/**
+ * Record usage and commit quota reservation idempotently for a completed job.
+ */
 export async function recordUsage(opts: {
   organizationId: string
   userId?: string | null
@@ -11,34 +15,21 @@ export async function recordUsage(opts: {
   tierMixJson?: string | null
   usedFallback?: boolean
 }) {
-  const pages = opts.billablePages ?? 1
-  const cost = estimateCostInr(opts.modelUsed, pages)
-  const tier =
-    opts.tierMixJson ??
-    JSON.stringify({
-      model_used: opts.modelUsed,
-      used_fallback: Boolean(opts.usedFallback),
-      billable_pages: pages,
-      cost_inr_estimate: cost,
-    })
-
-  const row = await db.usageLedger.create({
-    data: {
-      organizationId: opts.organizationId,
-      userId: opts.userId ?? null,
-      templateId: opts.templateId ?? null,
-      jobId: opts.jobId,
-      billablePages: pages,
-      modelUsed: opts.modelUsed ?? null,
-      tierMixJson: tier,
-      costInrEstimate: cost,
-    },
+  const result = await commitQuotaReservation({
+    jobId: opts.jobId,
+    billablePages: opts.billablePages,
+    modelUsed: opts.modelUsed,
+    usedFallback: opts.usedFallback,
+    templateId: opts.templateId,
+    tierMixJson: opts.tierMixJson,
   })
-
-  await consumePages(opts.organizationId, pages)
-  return row
+  return result.ledgerEntry
 }
 
+/**
+ * Aggregate net consumed usage and integer-paise cost estimates by template.
+ * Accounts for compensating `quota_refunded` entries without mutating historical records.
+ */
 export async function usageByTemplate(
   organizationId: string,
   from?: Date,
@@ -46,40 +37,78 @@ export async function usageByTemplate(
 ) {
   const where: {
     organizationId: string
+    eventType: { in: string[] }
     createdAt?: { gte?: Date; lte?: Date }
-  } = { organizationId }
+  } = {
+    organizationId,
+    eventType: { in: ['quota_consumed', 'quota_refunded'] },
+  }
   if (from || to) {
     where.createdAt = {}
     if (from) where.createdAt.gte = from
     if (to) where.createdAt.lte = to
   }
 
-  const rows = await db.usageLedger.findMany({ where, orderBy: { createdAt: 'desc' }, take: 5000 })
+  const rows = await db.usageLedger.findMany({
+    where,
+    orderBy: { createdAt: 'desc' },
+    take: 5000,
+  })
+
   const byTemplate = new Map<
     string,
-    { template_id: string | null; jobs: number; billable_pages: number; cost_inr: number }
+    {
+      template_id: string | null
+      jobs: number
+      billable_pages: number
+      cost_paise: number
+    }
   >()
+
+  let totalJobs = 0
+  let totalBillablePages = 0
+  let totalCostPaise = 0
+
   for (const r of rows) {
+    const isRefund = r.eventType === 'quota_refunded'
+    const jobDelta = isRefund ? -1 : 1
+    const pages = isRefund ? -Math.abs(r.billablePages) : Math.max(0, r.billablePages)
+    // Prefer integer `costInrPaise`; fall back to legacy `costInrEstimate * 100` if 0 on pre-backfill rows
+    const rowPaise =
+      r.costInrPaise !== 0
+        ? r.costInrPaise
+        : Math.round((r.costInrEstimate ?? 0) * 100) * (isRefund ? -1 : 1)
+
     const key = r.templateId ?? '_none'
     const cur = byTemplate.get(key) ?? {
       template_id: r.templateId,
       jobs: 0,
       billable_pages: 0,
-      cost_inr: 0,
+      cost_paise: 0,
     }
-    cur.jobs += 1
-    cur.billable_pages += r.billablePages
-    cur.cost_inr += r.costInrEstimate ?? 0
+    cur.jobs += jobDelta
+    cur.billable_pages += pages
+    cur.cost_paise += rowPaise
     byTemplate.set(key, cur)
+
+    totalJobs += jobDelta
+    totalBillablePages += pages
+    totalCostPaise += rowPaise
   }
+
   return {
     from: from?.toISOString() ?? null,
     to: to?.toISOString() ?? null,
-    total_jobs: rows.length,
-    total_billable_pages: rows.reduce((a, r) => a + r.billablePages, 0),
-    total_cost_inr_estimate: Number(
-      rows.reduce((a, r) => a + (r.costInrEstimate ?? 0), 0).toFixed(4),
-    ),
-    by_template: [...byTemplate.values()],
+    total_jobs: Math.max(0, totalJobs),
+    total_billable_pages: Math.max(0, totalBillablePages),
+    total_cost_paise: Math.max(0, totalCostPaise),
+    total_cost_inr_estimate: paiseToInr(Math.max(0, totalCostPaise)),
+    by_template: [...byTemplate.values()].map((t) => ({
+      template_id: t.template_id,
+      jobs: Math.max(0, t.jobs),
+      billable_pages: Math.max(0, t.billable_pages),
+      cost_paise: Math.max(0, t.cost_paise),
+      cost_inr: paiseToInr(Math.max(0, t.cost_paise)),
+    })),
   }
 }

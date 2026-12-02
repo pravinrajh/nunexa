@@ -1,4 +1,4 @@
-// Nunexa — P0 starter schema (extend per product-spec/brd/DATA-MODEL.md)
+// Nunexa — Production PostgreSQL Schema (Phase A + Phase 2 + Phase 3 Financial Integrity)
 
 generator client {
   provider = "prisma-client-js"
@@ -12,20 +12,31 @@ datasource db {
 }
 
 model Organization {
-  id            String   @id @default(cuid())
-  name          String
-  status        String   @default("active")
-  retentionDays Int      @default(90)
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  id               String   @id @default(cuid())
+  name             String
+  status           String   @default("active")
+  retentionDays    Int      @default(90)
+  freeJobsUsed     Int      @default(0)
+  freeJobsReserved Int      @default(0)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
 
-  members       OrganizationMember[]
-  templates     Template[]
-  jobs          Job[]
-  apiKeys       ApiKey[]
-  webhooks      Webhook[]
-  auditLogs     AuditLog[]
-  subscriptions Subscription[]
+  members             OrganizationMember[]
+  templates           Template[]
+  jobs                Job[]
+  apiKeys             ApiKey[]
+  webhooks            Webhook[]
+  auditLogs           AuditLog[]
+  subscriptions       Subscription[]
+  creditLots          CreditLot[]
+  quotaReservations   QuotaReservation[]
+  paymentEvents       PaymentEvent[]
+  usageLedgers        UsageLedger[]
+  platformEvents      PlatformEvent[]
+  webhookDeliveries   WebhookDelivery[]
+  workflowDefinitions WorkflowDefinition[]
+  workflowRuns        WorkflowRun[]
+  organizationInvites OrganizationInvite[]
 }
 
 model User {
@@ -34,7 +45,7 @@ model User {
   name         String?
   passwordHash String
   status       String   @default("active")
-  // B2C freemium: lifetime free job count
+  // B2C freemium: lifetime free job count (mirrored with Organization.freeJobsUsed)
   freeJobsUsed Int      @default(0)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
@@ -48,7 +59,8 @@ model OrganizationMember {
   id             String   @id @default(cuid())
   organizationId String
   userId         String
-  role           String   @default("member") // admin | member | api
+  // Phase 6: admin | member | api | viewer (signup owner maps to admin)
+  role           String   @default("member")
   createdAt      DateTime @default(now())
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -57,30 +69,53 @@ model OrganizationMember {
   @@unique([organizationId, userId])
 }
 
-model GuestSession {
-  id                String   @id @default(cuid())
-  deviceFingerprint String   @unique
-  usedJobs          Int      @default(0)
-  createdAt         DateTime @default(now())
-  lastSeenAt        DateTime @default(now())
+model OrganizationInvite {
+  id             String    @id @default(cuid())
+  organizationId String
+  email          String
+  role           String    @default("member") // member | viewer | api | admin
+  tokenHash      String    @unique
+  status         String    @default("pending") // pending | accepted | revoked | expired
+  invitedByUserId String?
+  expiresAt      DateTime
+  acceptedAt     DateTime?
+  createdAt      DateTime  @default(now())
 
-  jobs Job[]
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, status])
+  @@index([email])
+}
+
+model GuestSession {
+  id                String    @id @default(cuid())
+  deviceFingerprint String    @unique
+  usedJobs          Int       @default(0)
+  reservedJobs      Int       @default(0)
+  convertedToUserId String?
+  convertedAt       DateTime?
+  createdAt         DateTime  @default(now())
+  lastSeenAt        DateTime  @default(now())
+
+  jobs              Job[]
+  quotaReservations QuotaReservation[]
+  usageLedgers      UsageLedger[]
 }
 
 model Template {
-  id             String   @id @default(cuid())
-  organizationId String
-  name           String
-  documentType   String   @default("invoice")
-  fieldsJson     String   @default("[]")
-  instructions   String?
-  isPublished    Boolean  @default(false)
-  version        Int      @default(1)
+  id                  String   @id @default(cuid())
+  organizationId      String
+  name                String
+  documentType        String   @default("invoice")
+  fieldsJson          String   @default("[]")
+  instructions        String?
+  isPublished         Boolean  @default(false)
+  version             Int      @default(1)
   extractionRulesJson String?
-  primaryModel   String?
-  fallbackModelsJson String?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  primaryModel        String?
+  fallbackModelsJson  String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   jobs         Job[]
@@ -89,51 +124,70 @@ model Template {
 }
 
 model Job {
-  id               String    @id @default(cuid())
-  organizationId   String?
-  userId           String?
-  guestSessionId   String?
-  templateId       String?
-  channel          String    @default("b2c") // b2c | b2b
-  mode             String    @default("selected_fields")
-  fileName         String
-  fileSize         Int
-  mimeType         String
-  storageKey       String
-  status           String    @default("queued")
-  stage            String?
-  pageCount        Int?
-  billablePages    Int?
-  classificationJson String?
-  previewMarkdown  String?
-  detectedFieldsJson String?
-  selectedFieldsJson String?
-  extractedJson    String?
-  validationJson   String?
-  confidenceJson   String?
-  ocrEngine        String?
-  llmModelUsed     String?
-  llmTokensIn      Int?
-  llmTokensOut     Int?
-  usedFallback     Boolean   @default(false)
+  id                      String    @id @default(cuid())
+  organizationId          String?
+  userId                  String?
+  guestSessionId          String?
+  templateId              String?
+  channel                 String    @default("b2c") // b2c | b2b
+  captureSource           String    @default("upload") // upload | camera | api
+  mode                    String    @default("selected_fields")
+  fileName                String
+  fileSize                Int
+  mimeType                String
+  storageKey              String
+  /** SHA-256 of uploaded bytes — used for org-scoped duplicate detection. */
+  contentSha256           String?
+  status                  String    @default("queued")
+  stage                   String?
+  attemptCount            Int       @default(0)
+  maxAttempts             Int       @default(2)
+  pageCount               Int?
+  billablePages           Int?
+  classificationJson      String?
+  previewMarkdown         String?
+  detectedFieldsJson      String?
+  selectedFieldsJson      String?
+  extractedJson           String?
+  validationJson          String?
+  confidenceJson          String?
+  ocrEngine               String?
+  llmModelUsed            String?
+  llmTokensIn             Int?
+  llmTokensOut            Int?
+  usedFallback            Boolean   @default(false)
   customFieldAttemptsJson String?
-  webhookOverrideUrl String?
-  errorMessage     String?
-  errorCode        String?
-  retryCount       Int       @default(0)
-  originalDeletedAt DateTime?
-  retentionUntil   DateTime?
-  totalProcessingMs Int?
-  createdAt        DateTime  @default(now())
-  completedAt      DateTime?
+  webhookOverrideUrl      String?
+  errorMessage            String?
+  errorCode               String?
+  retryCount              Int       @default(0)
+  originalDeletedAt       DateTime?
+  retentionUntil          DateTime?
+  totalProcessingMs       Int?
+  createdAt               DateTime  @default(now())
+  completedAt             DateTime?
 
-  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  user         User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
-  guestSession GuestSession? @relation(fields: [guestSessionId], references: [id], onDelete: SetNull)
-  template     Template?     @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  organization     Organization?     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user             User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
+  guestSession     GuestSession?     @relation(fields: [guestSessionId], references: [id], onDelete: SetNull)
+  template         Template?         @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  quotaReservation QuotaReservation?
+  workflowRuns     WorkflowRun[]
+  platformEvents   PlatformEvent[]
+
+  // Phase 6 AI economics (optional metrics; null when unavailable)
+  estimatedCostPaise Int?
+  processingMetricsJson String?
 
   @@index([organizationId])
+  @@index([organizationId, createdAt])
+  @@index([organizationId, channel, createdAt])
+  @@index([organizationId, contentSha256])
+  @@index([guestSessionId])
   @@index([status])
+  @@index([status, createdAt])
+  @@index([retentionUntil])
+  @@index([completedAt])
   @@index([createdAt])
 }
 
@@ -161,7 +215,8 @@ model Webhook {
   url              String
   secret           String?
   events           String    @default("extraction.completed,extraction.failed,extraction.review_required")
-  status           String    @default("active")
+  status           String    @default("active") // active | disabled
+  consecutiveFailures Int    @default(0)
   lastTriggeredAt  DateTime?
   lastResponseCode Int?
   createdAt        DateTime  @default(now())
@@ -172,25 +227,122 @@ model Webhook {
   @@index([organizationId])
 }
 
-/** Delivery attempts — retries + audit for B2B integrators. */
-model WebhookDelivery {
+/// Durable domain events (transactional outbox companion).
+model PlatformEvent {
   id             String   @id @default(cuid())
-  organizationId String
-  webhookId      String?
-  jobId          String
-  event          String
-  url            String
-  attempt        Int      @default(1)
-  responseCode   Int?
-  status         String   // delivered | failed
-  errorMessage   String?
+  organizationId String?
+  jobId          String?
+  workflowRunId  String?
+  eventType      String
+  eventVersion   Int      @default(1)
+  idempotencyKey String   @unique
+  payloadJson    String
   createdAt      DateTime @default(now())
 
-  webhook Webhook? @relation(fields: [webhookId], references: [id], onDelete: SetNull)
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  job          Job?          @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  deliveries   WebhookDelivery[]
 
   @@index([organizationId, createdAt])
+  @@index([eventType, createdAt])
   @@index([jobId])
+}
+
+/// Webhook delivery outbox with bounded retries.
+model WebhookDelivery {
+  id              String    @id @default(cuid())
+  organizationId  String
+  webhookId       String?
+  platformEventId String?
+  jobId           String?
+  eventType       String
+  targetUrl       String
+  payloadJson     String
+  status          String    @default("pending") // pending | delivering | delivered | failed | dead
+  attemptCount    Int       @default(0)
+  maxAttempts     Int       @default(5)
+  nextAttemptAt   DateTime  @default(now())
+  lastAttemptAt   DateTime?
+  lastStatusCode  Int?
+  lastError       String?
+  deliveredAt     DateTime?
+  createdAt       DateTime  @default(now())
+
+  organization  Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  webhook       Webhook?       @relation(fields: [webhookId], references: [id], onDelete: SetNull)
+  platformEvent PlatformEvent? @relation(fields: [platformEventId], references: [id], onDelete: SetNull)
+
+  @@index([status, nextAttemptAt])
+  @@index([organizationId, createdAt])
   @@index([webhookId])
+  @@index([jobId])
+}
+
+model WorkflowDefinition {
+  id             String   @id @default(cuid())
+  organizationId String?
+  code           String
+  name           String
+  description    String?
+  documentType   String   @default("invoice")
+  version        Int      @default(1)
+  isBuiltin      Boolean  @default(false)
+  isActive       Boolean  @default(true)
+  stepsJson      String   @default("[]")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  runs         WorkflowRun[]
+
+  @@unique([organizationId, code, version])
+  @@index([organizationId, isActive])
+}
+
+model WorkflowRun {
+  id                   String    @id @default(cuid())
+  organizationId       String
+  workflowDefinitionId String
+  jobId                String?
+  status               String    @default("pending") // pending | running | completed | failed | canceled
+  currentStep          String?
+  inputJson            String?
+  outputJson           String?
+  errorCode            String?
+  errorMessage         String?
+  idempotencyKey       String?   @unique
+  startedAt            DateTime?
+  completedAt          DateTime?
+  createdAt            DateTime  @default(now())
+
+  organization       Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  workflowDefinition WorkflowDefinition @relation(fields: [workflowDefinitionId], references: [id], onDelete: Cascade)
+  job                Job?               @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  steps              WorkflowStepRun[]
+
+  @@index([organizationId, createdAt])
+  @@index([status, createdAt])
+  @@index([jobId])
+}
+
+model WorkflowStepRun {
+  id            String    @id @default(cuid())
+  workflowRunId String
+  stepKey       String
+  stepOrder     Int       @default(0)
+  status        String    @default("pending") // pending | running | completed | failed | skipped
+  attemptCount  Int       @default(0)
+  inputJson     String?
+  outputJson    String?
+  errorMessage  String?
+  startedAt     DateTime?
+  completedAt   DateTime?
+  createdAt     DateTime  @default(now())
+
+  workflowRun WorkflowRun @relation(fields: [workflowRunId], references: [id], onDelete: Cascade)
+
+  @@unique([workflowRunId, stepKey])
+  @@index([workflowRunId, stepOrder])
 }
 
 model AuditLog {
@@ -229,62 +381,188 @@ model DocumentMemory {
 }
 
 model UsageLedger {
-  id               String   @id @default(cuid())
-  organizationId   String
-  userId           String?
-  templateId       String?
-  jobId            String
-  billablePages    Int      @default(1)
-  tierMixJson      String?
-  modelUsed        String?
-  costInrEstimate  Float?
-  createdAt        DateTime @default(now())
+  id                  String   @id @default(cuid())
+  organizationId      String?
+  guestSessionId      String?
+  userId              String?
+  templateId          String?
+  jobId               String?
+  eventType           String   @default("quota_consumed") // quota_reserved | quota_adjusted | quota_consumed | quota_released | quota_refunded | entitlement_granted | entitlement_expired | entitlement_revoked | reconciliation_adjustment
+  idempotencyKey      String?  @unique
+  pagesDelta          Int      @default(0)
+  billablePages       Int      @default(1)
+  unitCostPaise       Int      @default(0)
+  costInrPaise        Int      @default(0)
+  amountPaidPaise     Int      @default(0)
+  currency            String   @default("INR")
+  fundingSource       String?
+  planCode            String?
+  creditLotId         String?
+  subscriptionId      String?
+  paymentId           String?
+  allocationsJson     String?
+  compensatesLedgerId String?
+  tierMixJson         String?
+  modelUsed           String?
+  costInrEstimate     Float?
+  createdAt           DateTime @default(now())
+
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  guestSession GuestSession? @relation(fields: [guestSessionId], references: [id], onDelete: SetNull)
 
   @@index([organizationId, createdAt])
+  @@index([organizationId, eventType, createdAt])
+  @@index([guestSessionId, createdAt])
   @@index([templateId, createdAt])
   @@index([jobId])
+  @@index([subscriptionId])
+  @@index([creditLotId])
+  @@index([paymentId])
 }
 
 model Plan {
-  id        String   @id @default(cuid())
-  code      String   @unique // guest | free | starter | pro | b2b
-  name      String
-  createdAt DateTime @default(now())
+  id                String   @id @default(cuid())
+  code              String   @unique // guest | free | starter | pro | b2b | pack_100 | pack_500 | pack_2500
+  name              String
+  planType          String   @default("subscription") // free | subscription | page_pack
+  billingPeriodDays Int?
+  createdAt         DateTime @default(now())
 
   limits        PlanLimit?
   subscriptions Subscription[]
 }
 
 model PlanLimit {
-  id                   String  @id @default(cuid())
-  planId               String  @unique
-  maxPagesPerJob       Int     @default(10)
-  maxFileBytes         Int     @default(10485760)
-  maxJobsLifetime       Int? // null = unlimited lifetime jobs
-  maxPagesMonth        Int? // null = use lifetime jobs instead
-  cameraPageMultiplier Float   @default(1.5)
-  priceInrPaise        Int     @default(0) // checkout amount for paid packs
-  pagesGranted         Int     @default(0) // pages added on purchase
+  id                   String @id @default(cuid())
+  planId               String @unique
+  maxPagesPerJob       Int    @default(10)
+  maxFileBytes         Int    @default(10485760)
+  maxJobsLifetime      Int? // null = unlimited lifetime jobs
+  maxPagesMonth        Int? // null = use lifetime jobs or non-recurring pack
+  cameraPageMultiplier Float  @default(1.5)
+  priceInrPaise        Int    @default(0) // checkout amount in integer paise
+  pagesGranted         Int    @default(0) // pages added on purchase
+  creditValidityDays   Int? // null = non-expiring (packs) or governed by Plan.billingPeriodDays
 
   plan Plan @relation(fields: [planId], references: [id], onDelete: Cascade)
 }
 
 model Subscription {
-  id                 String    @id @default(cuid())
-  organizationId     String
-  planId             String
-  status             String    @default("active") // active | past_due | canceled | pending
-  razorpayOrderId    String?
-  razorpayPaymentId  String?
-  razorpaySignature  String?
-  currentPeriodEnd   DateTime?
-  pagesRemainingMonth Int      @default(0)
-  createdAt          DateTime  @default(now())
-  updatedAt          DateTime  @updatedAt
+  id                  String    @id @default(cuid())
+  organizationId      String
+  planId              String
+  purchaseKind        String    @default("subscription") // subscription | page_pack
+  status              String    @default("active") // active | past_due | canceled | superseded | pending | failed
+  expectedAmountPaise Int       @default(0)
+  expectedCurrency    String    @default("INR")
+  grantedPages        Int       @default(0)
+  razorpayOrderId     String?   @unique
+  razorpayPaymentId   String?   @unique
+  razorpaySignature   String?
+  currentPeriodStart  DateTime?
+  currentPeriodEnd    DateTime?
+  canceledAt          DateTime?
+  cancelReason        String?
+  pagesRemainingMonth Int       @default(0)
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   plan         Plan         @relation(fields: [planId], references: [id])
+  creditLots   CreditLot[]
 
   @@index([organizationId])
+  @@index([organizationId, status, createdAt])
   @@index([razorpayOrderId])
+}
+
+model CreditLot {
+  id              String    @id @default(cuid())
+  organizationId  String
+  lotType         String // subscription_monthly | page_pack | promo | reconciliation_adjustment
+  sourceType      String // subscription_order | subscription_renewal | admin_grant | reconciliation
+  sourceId        String
+  subscriptionId  String?
+  planCode        String
+  orderId         String?
+  paymentId       String?
+  amountPaidPaise Int       @default(0)
+  currency        String    @default("INR")
+  grantedPages    Int
+  remainingPages  Int
+  reservedPages   Int       @default(0)
+  consumedPages   Int       @default(0)
+  status          String    @default("active") // active | exhausted | expired | canceled | revoked
+  startsAt        DateTime  @default(now())
+  expiresAt       DateTime?
+  metadataJson    String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  subscription Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+
+  @@unique([sourceType, sourceId])
+  @@index([organizationId, status, expiresAt, createdAt])
+  @@index([subscriptionId])
+  @@index([paymentId])
+}
+
+model QuotaReservation {
+  id              String    @id @default(cuid())
+  jobId           String    @unique
+  idempotencyKey  String    @unique
+  organizationId  String?
+  userId          String?
+  guestSessionId  String?
+  fundingSource   String // paid_credits | free_lifetime | guest_trial
+  planCode        String
+  status          String    @default("reserved") // reserved | committed | released | refunded
+  reservedPages   Int
+  committedPages  Int       @default(0)
+  releasedPages   Int       @default(0)
+  refundedPages   Int       @default(0)
+  allocationsJson String    @default("[]")
+  releaseReason   String?
+  committedAt     DateTime?
+  releasedAt      DateTime?
+  refundedAt      DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  job          Job           @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  guestSession GuestSession? @relation(fields: [guestSessionId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, status, createdAt])
+  @@index([guestSessionId, status])
+  @@index([status, createdAt])
+}
+
+model PaymentEvent {
+  id                String    @id @default(cuid())
+  provider          String    @default("razorpay")
+  providerEventId   String    @unique
+  eventType         String
+  organizationId    String?
+  subscriptionId    String?
+  razorpayOrderId   String?
+  razorpayPaymentId String?
+  amountPaise       Int?
+  currency          String?
+  status            String    @default("processing") // processing | processed | ignored | failed
+  attempts          Int       @default(1)
+  payloadHash       String
+  failureCode       String?
+  failureReason     String?
+  processedAt       DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+
+  @@index([razorpayOrderId])
+  @@index([razorpayPaymentId])
+  @@index([organizationId, createdAt])
+  @@index([status, createdAt])
 }

@@ -1,7 +1,7 @@
 TAX INVOICE
 
 Vendor Name: Acme Traders Pvt Ltd
-GSTIN: 29AAAAA0000A1Z5
+GSTIN: 29AAAAA0000A1ZY
 Invoice No: INV-2024-0042
 Invoice Date: 15/03/2024
 
