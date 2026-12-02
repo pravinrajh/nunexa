@@ -28,8 +28,12 @@ class HeuristicExtractor:
             if val is not None:
                 confidence[f.name] = conf
         data["_confidence"] = confidence
+        # Prefer a soft result over hard-fail when Gemini is unavailable —
+        # empty OCR / odd field names still surface as review_required in the UI.
         if not any(v is not None for k, v in data.items() if k != "_confidence"):
-            raise ValueError("heuristic: no fields found")
+            for f in fields:
+                data.setdefault(f.name, None)
+            data["_confidence"] = {f.name: 0.0 for f in fields}
         return ExtractResult(
             data=data,
             provider=self.provider,
