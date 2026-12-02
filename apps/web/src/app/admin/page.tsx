@@ -87,12 +87,12 @@ export default function AdminOverviewPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-display text-3xl font-bold tracking-tight">Platform overview</h1>
+        <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">Platform overview</h1>
         <p className="mt-1 text-sm text-ink-secondary">
           Cross-tenant operations metrics. No document payloads are shown here.
         </p>
       </div>
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
         <KpiStat label="Users" value={String(data.users_total)} tone="teal" icon="users" linked />
         <KpiStat label="Organisations" value={String(data.organizations_total)} tone="cyan" icon="building" linked />
         <KpiStat label="Jobs total" value={String(data.jobs_total)} tone="blue" icon="assets" linked />

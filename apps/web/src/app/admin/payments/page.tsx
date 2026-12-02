@@ -55,7 +55,7 @@ export default function AdminPaymentsPage() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="font-display text-3xl font-bold">Payments</h1>
+        <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">Payments</h1>
         <p className="mt-1 text-sm text-ink-secondary">
           Razorpay PaymentEvent inbox across tenants. No raw webhook payloads.
         </p>
@@ -63,7 +63,7 @@ export default function AdminPaymentsPage() {
       <select
         value={status}
         onChange={(e) => setStatus(e.target.value)}
-        className={`${inputClass} max-w-xs`}
+        className={`${inputClass} w-full max-w-sm`}
       >
         <option value="">All statuses</option>
         <option value="processing">processing</option>
@@ -76,8 +76,8 @@ export default function AdminPaymentsPage() {
       {loading ? (
         <Skeleton className="h-40" />
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-line bg-white">
-          <table className="w-full min-w-[48rem] text-left text-sm">
+        <div className="nx-admin-table-wrap">
+          <table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b border-line nx-type-micro text-ink-muted">
                 <th className="px-4 py-3">Event</th>

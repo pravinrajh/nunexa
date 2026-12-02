@@ -58,7 +58,7 @@ export default function AdminOrganizationsPage() {
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/raghul_icons/building.png" alt="" width={56} height={56} className="kpi-ico-png mt-0.5" draggable={false} />
         <div>
-          <h1 className="font-display text-3xl font-bold">Organisations</h1>
+          <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">Organisations</h1>
           <p className="mt-1 text-sm text-ink-secondary">Tenant directory — no document contents.</p>
         </div>
       </div>
@@ -66,14 +66,14 @@ export default function AdminOrganizationsPage() {
         value={q}
         onChange={(e) => setQ(e.target.value)}
         placeholder="Search by name"
-        className={`${inputClass} max-w-md`}
+        className={`${inputClass} w-full max-w-xl`}
       />
       {error && <p className="text-sm text-[var(--nx-danger)]">{error}</p>}
       {loading ? (
         <Skeleton className="h-40" />
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-line bg-white">
-          <table className="w-full min-w-[40rem] text-left text-sm">
+        <div className="nx-admin-table-wrap">
+          <table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b border-line nx-type-micro text-ink-muted">
                 <th className="px-4 py-3">Name</th>

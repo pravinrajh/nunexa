@@ -55,23 +55,23 @@ export default function AdminAuditPage() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="font-display text-3xl font-bold">Audit</h1>
+        <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">Audit</h1>
         <p className="mt-1 text-sm text-ink-secondary">
           Cross-tenant audit actions. Metadata payloads are not exposed here.
         </p>
       </div>
-      <div className="flex flex-wrap gap-2">
+      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
         <input
           value={orgId}
           onChange={(e) => setOrgId(e.target.value)}
           placeholder="Filter organization id"
-          className={`${inputClass} max-w-xs`}
+          className={inputClass}
         />
         <input
           value={action}
           onChange={(e) => setAction(e.target.value)}
           placeholder="Filter action contains…"
-          className={`${inputClass} max-w-xs`}
+          className={inputClass}
         />
       </div>
       {note && <p className="text-xs text-ink-muted">{note}</p>}
@@ -79,8 +79,8 @@ export default function AdminAuditPage() {
       {loading ? (
         <Skeleton className="h-40" />
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-line bg-white">
-          <table className="w-full min-w-[48rem] text-left text-sm">
+        <div className="nx-admin-table-wrap">
+          <table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b border-line nx-type-micro text-ink-muted">
                 <th className="px-4 py-3">Action</th>

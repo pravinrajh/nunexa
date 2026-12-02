@@ -53,10 +53,10 @@ export default function AdminJobsPage() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="font-display text-3xl font-bold">Processing jobs</h1>
+        <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">Processing jobs</h1>
         <p className="mt-1 text-sm text-ink-secondary">Metadata only — file names and extracted values omitted.</p>
       </div>
-      <select value={status} onChange={(e) => setStatus(e.target.value)} className={`${inputClass} max-w-xs`}>
+      <select value={status} onChange={(e) => setStatus(e.target.value)} className={`${inputClass} w-full max-w-sm`}>
         <option value="">All statuses</option>
         <option value="queued">queued</option>
         <option value="awaiting_selection">awaiting_selection</option>
@@ -68,8 +68,8 @@ export default function AdminJobsPage() {
       {loading ? (
         <Skeleton className="h-40" />
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-line bg-white">
-          <table className="w-full min-w-[44rem] text-left text-sm">
+        <div className="nx-admin-table-wrap">
+          <table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b border-line nx-type-micro text-ink-muted">
                 <th className="px-4 py-3">Job</th>

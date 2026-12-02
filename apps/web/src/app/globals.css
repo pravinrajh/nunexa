@@ -108,7 +108,8 @@
 @media (min-width: 1536px) {
   :root {
     --nx-shell-pad: 3rem;
-    --nx-shell-max: 1760px;
+    /* Keep workbench fluid — no hard content cage on large displays */
+    --nx-shell-max: 100%;
   }
 }
 
@@ -193,13 +194,95 @@ p, li, label, input, select, textarea, button, a, span, td, th {
 }
 
 @layer components {
-  /* Full-bleed responsive shell (replaces old max-w-6xl box) */
+  /* Full-bleed responsive shell (replaces old max-w-6xl / max-w-7xl boxes) */
   .nx-shell {
     width: 100%;
     max-width: var(--nx-shell-max);
     min-width: 0;
     margin-inline: auto;
     padding-inline: var(--nx-shell-pad);
+  }
+
+  .nx-shell-bleed {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    margin-inline: 0;
+    padding-inline: var(--nx-shell-pad);
+  }
+
+  /* Admin responsive nav */
+  .nx-admin-nav {
+    min-width: 0;
+  }
+
+  .nx-admin-nav-track {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-block: 0.1rem;
+  }
+
+  .nx-admin-nav-track::-webkit-scrollbar {
+    display: none;
+  }
+
+  .nx-admin-nav-item {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 2.25rem;
+    padding: 0.35rem 0.75rem;
+    border-radius: var(--nx-radius-control);
+    border: 1px solid transparent;
+    color: var(--nx-ink-muted);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    white-space: nowrap;
+    transition:
+      color 200ms var(--nx-ease-soft),
+      background-color 200ms var(--nx-ease-soft),
+      border-color 200ms var(--nx-ease-soft),
+      box-shadow 200ms var(--nx-ease-soft);
+  }
+
+  .nx-admin-nav-item:hover {
+    color: var(--nx-ink);
+    background: color-mix(in srgb, #fff 70%, var(--nx-sky-soft));
+    border-color: color-mix(in srgb, var(--nx-brand-teal) 28%, var(--nx-border));
+  }
+
+  .nx-admin-nav-item.is-active {
+    color: #fff;
+    background: var(--nx-primary-grad);
+    border-color: transparent;
+    box-shadow: var(--nx-shadow-soft);
+  }
+
+  .nx-admin-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    border-radius: 1rem;
+    border: 1px solid var(--nx-border);
+    background: #fff;
+  }
+
+  .nx-admin-table-wrap table {
+    width: 100%;
+    min-width: 40rem;
+  }
+
+  @media (max-width: 639px) {
+    .nx-admin-table-wrap table {
+      min-width: 32rem;
+    }
   }
 
   .nx-kicker {

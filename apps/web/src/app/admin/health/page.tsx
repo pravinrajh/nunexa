@@ -49,7 +49,7 @@ export default function AdminHealthPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-3xl font-bold">System health</h1>
+          <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">System health</h1>
           <p className="mt-1 text-sm text-ink-secondary">Live probes — no secrets exposed.</p>
         </div>
         <button type="button" onClick={() => void load()} className={btnSecondary}>
@@ -59,7 +59,7 @@ export default function AdminHealthPage() {
       {error && <p className="text-sm text-[var(--nx-danger)]">{error}</p>}
       {data && (
         <>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-6">
             <KpiStat
               label="Database"
               value={data.database}
