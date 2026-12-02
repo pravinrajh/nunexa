@@ -59,7 +59,9 @@ describe('Phase 5 product UX source contracts', () => {
   it('tailwind radii keep panels soft and pills via rounded-full only', () => {
     const src = readFileSync(join(process.cwd(), 'tailwind.config.ts'), 'utf8')
     assert.match(src, /xl:\s*"1rem"/)
+    // ITAM-inspired UI: 2xl stays at 1rem; 3xl is the softest panel radius
     assert.match(src, /"2xl":\s*"1rem"/)
+    assert.match(src, /"3xl":\s*"1\.25rem"/)
     assert.doesNotMatch(src, /xl:\s*"9999px"/)
     assert.doesNotMatch(src, /md:\s*"9999px"/)
   })
