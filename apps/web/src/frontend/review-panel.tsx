@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { EmptyState, SectionCard, StatusBadge, btnPrimary, btnSecondary, focusRing } from './ui'
+import { EmptyState, SectionCard, StatusBadge, btnPrimary, btnSecondarySm, focusRing } from './ui'
 import { SlidingChipRow } from './sliding-chip-row'
 
 type ReviewJob = {
@@ -61,7 +61,7 @@ export function ReviewPanel({ onOpenJob }: { onOpenJob: (id: string, fileName: s
         <div className="mt-4 flex flex-wrap items-center gap-2">
           <SlidingChipRow
             activeKey={filter}
-            className="inline-flex rounded-2xl border border-line bg-white p-0.5"
+            className="nx-filter-bar inline-flex items-center rounded-2xl border border-line bg-white p-0.5"
             pillClassName="shadow-soft"
             role="group"
             aria-label="Review queue filter"
@@ -79,7 +79,7 @@ export function ReviewPanel({ onOpenJob }: { onOpenJob: (id: string, fileName: s
                 data-chip={id}
                 aria-pressed={filter === id}
                 onClick={() => setFilter(id)}
-                className={`nx-chip relative z-[1] px-3 py-1.5 text-xs font-semibold ${focusRing} ${
+                className={`nx-chip nx-filter-chip relative z-[1] px-3 text-xs font-semibold ${focusRing} ${
                   filter === id ? 'is-active' : 'text-ink-muted hover:text-ink'
                 }`}
               >
@@ -87,7 +87,7 @@ export function ReviewPanel({ onOpenJob }: { onOpenJob: (id: string, fileName: s
               </button>
             ))}
           </SlidingChipRow>
-          <button type="button" onClick={() => void load()} className={btnSecondary}>
+          <button type="button" onClick={() => void load()} className={`nx-filter-chip ${btnSecondarySm}`}>
             Refresh
           </button>
         </div>
@@ -95,7 +95,7 @@ export function ReviewPanel({ onOpenJob }: { onOpenJob: (id: string, fileName: s
         {loading && <p className="mt-4 text-sm text-ink-muted">Loading queue…</p>}
         {!loading && jobs.length === 0 && (
           <div className="mt-4">
-            <EmptyState title="Queue clear" body="No documents match this filter right now." />
+            <EmptyState title="Queue clear" body="No documents match this filter right now." icon="check" />
           </div>
         )}
         {!loading && jobs.length > 0 && (

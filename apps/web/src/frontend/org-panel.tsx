@@ -266,7 +266,7 @@ export function OrgPanel({ canManage }: { canManage: boolean }) {
 
       <SectionCard eyebrow="Team" title="Members">
         {members.length === 0 ? (
-          <EmptyState title="No members listed" body="You may lack permission, or the organisation has no members yet." />
+          <EmptyState title="No members listed" body="You may lack permission, or the organisation has no members yet." icon="users" />
         ) : (
           <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line">
             {members.map((m) => (

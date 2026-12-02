@@ -12,6 +12,9 @@ import {
  * Selected chip/tab highlight that glides between options — same motion as
  * Raghul_LMS RMCQuote SlidingChipRow (575ms, cubic-bezier(0.22, 1, 0.36, 1)).
  * Children buttons must set `data-chip` to the same value as `activeKey`.
+ *
+ * Measures with getBoundingClientRect so nested wrappers (e.g. CoachPulse)
+ * do not break pill position the way offsetLeft/offsetTop would.
  */
 export function SlidingChipRow({
   activeKey,
@@ -37,26 +40,54 @@ export function SlidingChipRow({
   useLayoutEffect(() => {
     const row = rowRef.current
     if (!row || activeKey == null || activeKey === '') return undefined
-    const btn = row.querySelector(`[data-chip="${CSS.escape(String(activeKey))}"]`) as HTMLElement | null
+
+    const btn = row.querySelector(
+      `[data-chip="${CSS.escape(String(activeKey))}"]`,
+    ) as HTMLElement | null
     if (!btn) {
       setBox(null)
       return undefined
     }
+
     const measure = () => {
+      const rowRect = row.getBoundingClientRect()
+      const btnRect = btn.getBoundingClientRect()
       setBox({
-        left: btn.offsetLeft,
-        top: btn.offsetTop,
-        width: btn.offsetWidth,
-        height: btn.offsetHeight,
+        left: btnRect.left - rowRect.left + row.scrollLeft,
+        top: btnRect.top - rowRect.top + row.scrollTop,
+        width: btnRect.width,
+        height: btnRect.height,
       })
     }
+
     measure()
-    // Keep the active chip visible inside horizontally scrolling tracks (mobile/tablet).
+    // Remeasure after layout/fonts/images settle (icons change chip width).
+    const raf1 = window.requestAnimationFrame(() => {
+      measure()
+      window.requestAnimationFrame(measure)
+    })
+    const t = window.setTimeout(measure, 120)
+    const t2 = window.setTimeout(measure, 400)
+
     btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' })
+
     const ro = new ResizeObserver(measure)
     ro.observe(row)
     ro.observe(btn)
-    return () => ro.disconnect()
+    window.addEventListener('resize', measure)
+
+    const imgs = Array.from(btn.querySelectorAll('img'))
+    imgs.forEach((img) => {
+      if (!img.complete) img.addEventListener('load', measure, { once: true })
+    })
+
+    return () => {
+      window.cancelAnimationFrame(raf1)
+      window.clearTimeout(t)
+      window.clearTimeout(t2)
+      ro.disconnect()
+      window.removeEventListener('resize', measure)
+    }
   }, [activeKey, children])
 
   const track = (

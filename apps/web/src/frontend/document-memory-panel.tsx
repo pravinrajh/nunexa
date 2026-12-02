@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { ConfirmDialog, EmptyState, SectionCard, StatusBadge, btnSecondary, focusRing } from './ui'
+import { ConfirmDialog, EmptyState, SectionCard, StatusBadge, btnSecondary, btnSecondarySm, focusRing } from './ui'
 import { SlidingChipRow } from './sliding-chip-row'
 
 type MemoryRow = {
@@ -80,16 +80,16 @@ export function DocumentMemoryPanel({ canManage = false }: { canManage?: boolean
 
   return (
     <SectionCard eyebrow="Document Memory" title="Learned layouts for your organisation">
-      <p className="max-w-2xl text-sm text-ink/70">
+      <p className="max-w-2xl text-sm text-ink-secondary">
         When Nunexa successfully extracts a repeating document layout with rules, it stores a fingerprint
         so the next similar file can skip the LLM. Published template rules always win. Quarantined rules
         are skipped automatically after repeated failures.
       </p>
-      {note && <p className="mt-3 text-xs text-ink/50">{note}</p>}
+      {note && <p className="mt-3 text-xs text-ink-muted">{note}</p>}
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
         <SlidingChipRow
           activeKey={filter}
-          className="inline-flex rounded-2xl border border-line bg-white p-0.5"
+          className="nx-filter-bar inline-flex items-center rounded-2xl border border-line bg-white p-0.5"
           pillClassName="shadow-soft"
           role="group"
           aria-label="Memory filter"
@@ -107,7 +107,7 @@ export function DocumentMemoryPanel({ canManage = false }: { canManage?: boolean
               data-chip={id}
               aria-pressed={filter === id}
               onClick={() => setFilter(id)}
-              className={`nx-chip relative z-[1] px-3 py-1.5 text-xs font-semibold ${focusRing} ${
+              className={`nx-chip nx-filter-chip relative z-[1] px-3 text-xs font-semibold ${focusRing} ${
                 filter === id ? 'is-active' : 'text-ink-muted hover:text-ink'
               }`}
             >
@@ -115,17 +115,18 @@ export function DocumentMemoryPanel({ canManage = false }: { canManage?: boolean
             </button>
           ))}
         </SlidingChipRow>
-        <button type="button" onClick={() => void load()} className={btnSecondary}>
+        <button type="button" onClick={() => void load()} className={`nx-filter-chip ${btnSecondarySm}`}>
           Refresh
         </button>
       </div>
       {error && <p className="mt-3 text-sm text-red-700">{error}</p>}
-      {loading && <p className="mt-4 text-sm text-ink/50">Loading memory…</p>}
+      {loading && <p className="mt-4 text-sm text-ink-muted">Loading memory…</p>}
       {!loading && visible.length === 0 && (
         <div className="mt-4">
           <EmptyState
             title="No learned layouts yet"
             body="Process a few documents with a published schema. After successful rule-based extracts, fingerprints appear here."
+            icon="memory"
           />
         </div>
       )}
@@ -140,7 +141,7 @@ export function DocumentMemoryPanel({ canManage = false }: { canManage?: boolean
                 <div className="font-medium">
                   {row.doc_type || 'unknown type'} · <code className="text-xs">{row.fingerprint}</code>
                 </div>
-                <div className="mt-1 text-xs text-ink/55">
+                <div className="mt-1 text-xs text-ink-muted">
                   {row.rule_count} rule{row.rule_count === 1 ? '' : 's'}
                   {row.rule_fields.length > 0 ? ` · ${row.rule_fields.slice(0, 6).join(', ')}` : ''}
                   {row.template_id ? ' · template-scoped' : ' · org-wide'}

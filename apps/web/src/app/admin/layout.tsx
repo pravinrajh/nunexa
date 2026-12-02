@@ -1,11 +1,25 @@
 import type { ReactNode } from 'react'
 import Link from 'next/link'
+import { btnSecondarySm } from '@/frontend/ui'
+import { KpiIcon, type KpiIconKey } from '@/frontend/kpi-icons'
+import { SceneBg } from '@/frontend/scene-bg'
+
+const NAV: { href: string; label: string; icon: KpiIconKey }[] = [
+  { href: '/admin', label: 'Overview', icon: 'building' },
+  { href: '/admin/organizations', label: 'Organisations', icon: 'building' },
+  { href: '/admin/users', label: 'Users', icon: 'users' },
+  { href: '/admin/jobs', label: 'Jobs', icon: 'assets' },
+  { href: '/admin/payments', label: 'Payments', icon: 'billing' },
+  { href: '/admin/audit', label: 'Audit', icon: 'key' },
+  { href: '/admin/health', label: 'Health', icon: 'check' },
+]
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
   return (
     <div className="nx-atmosphere min-h-screen text-ink">
+      <SceneBg />
       <header className="sticky top-0 z-20 border-b border-line bg-[color-mix(in_srgb,var(--nx-surface-raised)_90%,transparent)] backdrop-blur-xl">
-        <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+        <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
             <Link href="/admin" className="flex items-center gap-2.5">
               <span className="nx-brand-mark" aria-hidden>
@@ -13,56 +27,27 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
               </span>
               <span className="min-w-0">
                 <span className="block font-display text-lg font-bold tracking-tight">Nunexa Admin</span>
-                <span className="hidden text-[10px] font-bold uppercase tracking-[0.16em] text-brand-blue sm:block">
+                <span className="hidden nx-type-micro text-brand-teal sm:block">
                   Platform control
                 </span>
               </span>
             </Link>
-            <span className="rounded-full border border-transparent bg-nx-primary px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
+            <span className="rounded-full bg-nx-primary px-2.5 py-0.5 nx-type-micro text-white">
               Platform
             </span>
           </div>
-          <nav className="flex flex-wrap items-center gap-1 text-sm sm:gap-1.5">
-            <Link href="/admin" className="rounded-full px-3 py-1.5 text-ink-secondary hover:bg-paper hover:text-ink">
-              Overview
-            </Link>
-            <Link
-              href="/admin/organizations"
-              className="rounded-full px-3 py-1.5 text-ink-secondary hover:bg-paper hover:text-ink"
-            >
-              Organisations
-            </Link>
-            <Link
-              href="/admin/users"
-              className="rounded-full px-3 py-1.5 text-ink-secondary hover:bg-paper hover:text-ink"
-            >
-              Users
-            </Link>
-            <Link href="/admin/jobs" className="rounded-full px-3 py-1.5 text-ink-secondary hover:bg-paper hover:text-ink">
-              Jobs
-            </Link>
-            <Link
-              href="/admin/payments"
-              className="rounded-full px-3 py-1.5 text-ink-secondary hover:bg-paper hover:text-ink"
-            >
-              Payments
-            </Link>
-            <Link
-              href="/admin/audit"
-              className="rounded-full px-3 py-1.5 text-ink-secondary hover:bg-paper hover:text-ink"
-            >
-              Audit
-            </Link>
-            <Link
-              href="/admin/health"
-              className="rounded-full px-3 py-1.5 text-ink-secondary hover:bg-paper hover:text-ink"
-            >
-              Health
-            </Link>
-            <Link
-              href="/"
-              className="rounded-full border border-line bg-white px-3 py-1.5 text-ink-secondary hover:border-brand-blue hover:text-brand-blue"
-            >
+          <nav className="flex flex-wrap items-center gap-1.5 text-sm">
+            {NAV.map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                className="nx-btn nx-btn-sm nx-btn-ghost !min-h-9 inline-flex items-center gap-1.5"
+              >
+                <KpiIcon icon={item.icon} size={26} className="nx-chip-ico" />
+                {item.label}
+              </Link>
+            ))}
+            <Link href="/" className={btnSecondarySm}>
               ← Workspace
             </Link>
           </nav>

@@ -10,8 +10,19 @@ import { OrgPanel } from '@/frontend/org-panel'
 import { WorkflowsPanel } from '@/frontend/workflows-panel'
 import { ReviewPanel } from '@/frontend/review-panel'
 import { WorkspaceOverview } from '@/frontend/workspace-overview'
-import { btnPrimary, btnSecondary, focusRing, inputClass, Skeleton } from '@/frontend/ui'
+import {
+  btnPrimary,
+  btnPrimarySm,
+  btnSecondary,
+  btnSecondarySm,
+  focusRing,
+  inputClass,
+  Skeleton,
+} from '@/frontend/ui'
 import { SlidingChipRow } from '@/frontend/sliding-chip-row'
+import { CoachPulse, FeatureTour, useCoach } from '@/frontend/coach'
+import { KpiIcon, type KpiIconKey } from '@/frontend/kpi-icons'
+import { SceneBg } from '@/frontend/scene-bg'
 
 type Surface = 'studio' | 'documents' | 'review' | 'business'
 type BusinessTab =
@@ -27,17 +38,24 @@ type BusinessTab =
 
 const SURFACES: Surface[] = ['studio', 'documents', 'review', 'business']
 
-const BUSINESS_TABS: Array<{ id: BusinessTab; label: string; short?: string }> = [
-  { id: 'overview', label: 'Overview' },
-  { id: 'schemas', label: 'Schemas' },
-  { id: 'memory', label: 'Memory' },
-  { id: 'workflows', label: 'Workflows', short: 'Flows' },
-  { id: 'team', label: 'Team & org', short: 'Team' },
-  { id: 'keys', label: 'Developer', short: 'Dev' },
-  { id: 'billing', label: 'Billing' },
-  { id: 'usage', label: 'Usage' },
-  { id: 'docs', label: 'API docs', short: 'Docs' },
+const BUSINESS_TABS: Array<{ id: BusinessTab; label: string; short?: string; icon: KpiIconKey }> = [
+  { id: 'overview', label: 'Overview', icon: 'building' },
+  { id: 'schemas', label: 'Schemas', icon: 'box' },
+  { id: 'memory', label: 'Memory', icon: 'memory' },
+  { id: 'workflows', label: 'Workflows', short: 'Flows', icon: 'workflow' },
+  { id: 'team', label: 'Team & org', short: 'Team', icon: 'users' },
+  { id: 'keys', label: 'Developer', short: 'Dev', icon: 'key' },
+  { id: 'billing', label: 'Billing', icon: 'billing' },
+  { id: 'usage', label: 'Usage', icon: 'clock' },
+  { id: 'docs', label: 'API docs', short: 'Docs', icon: 'docs' },
 ]
+
+const SURFACE_ICONS: Record<Surface, KpiIconKey> = {
+  studio: 'studio',
+  documents: 'assets',
+  review: 'review',
+  business: 'building',
+}
 
 function parseHash(): { surface: Surface; businessTab: BusinessTab } {
   if (typeof window === 'undefined') return { surface: 'studio', businessTab: 'overview' }
@@ -58,6 +76,8 @@ export default function Home() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [reviewJobId, setReviewJobId] = useState<string | null>(null)
   const [isPlatformAdmin, setIsPlatformAdmin] = useState(false)
+  const [tourOpen, setTourOpen] = useState(false)
+  const coach = useCoach()
 
   useEffect(() => {
     const initial = parseHash()
@@ -77,6 +97,11 @@ export default function Home() {
     }
     return () => window.removeEventListener('hashchange', onHash)
   }, [])
+
+  useEffect(() => {
+    if (!coach.ready) return
+    if (!coach.flags.tourDone) setTourOpen(true)
+  }, [coach.ready, coach.flags.tourDone])
 
   useEffect(() => {
     if (!session?.user?.email) {
@@ -128,6 +153,7 @@ export default function Home() {
 
   return (
     <div className="nx-atmosphere min-h-screen text-ink">
+      <SceneBg />
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-raised focus:px-3 focus:py-2 focus:shadow-modal"
@@ -148,7 +174,7 @@ export default function Home() {
               <span className="block truncate font-display text-lg font-bold leading-none tracking-tight sm:text-xl">
                 Nunexa
               </span>
-              <span className="mt-1 hidden text-[10px] font-bold uppercase tracking-[0.16em] text-ink-muted sm:block">
+              <span className="mt-1 hidden nx-type-micro text-ink-muted sm:block">
                 Document intelligence
               </span>
             </span>
@@ -160,29 +186,49 @@ export default function Home() {
               className="flex items-center gap-1"
               pillClassName="shadow-soft"
             >
-              <NavButton chip="studio" active={surface === 'studio'} onClick={() => go('studio')}>
+              <NavButton chip="studio" icon="studio" active={surface === 'studio'} onClick={() => go('studio')}>
                 Studio
               </NavButton>
-              <NavButton
-                chip="documents"
-                active={surface === 'documents'}
-                onClick={() => go('documents')}
+              <CoachPulse
+                active={coach.flags.seenSuccess && surface !== 'documents' && !coach.isDismissed('nav-docs')}
               >
-                Documents
-              </NavButton>
-              <NavButton chip="review" active={surface === 'review'} onClick={() => go('review')}>
+                <NavButton
+                  chip="documents"
+                  icon="assets"
+                  active={surface === 'documents'}
+                  onClick={() => {
+                    coach.dismiss('nav-docs')
+                    go('documents')
+                  }}
+                >
+                  Documents
+                </NavButton>
+              </CoachPulse>
+              <NavButton chip="review" icon="review" active={surface === 'review'} onClick={() => go('review')}>
                 Review
               </NavButton>
-              <NavButton chip="business" active={surface === 'business'} onClick={() => go('business')}>
-                Workspace
-              </NavButton>
+              <CoachPulse
+                active={coach.flags.seenSuccess && surface !== 'business' && !coach.isDismissed('nav-ws')}
+              >
+                <NavButton
+                  chip="business"
+                  icon="building"
+                  active={surface === 'business'}
+                  onClick={() => {
+                    coach.dismiss('nav-ws')
+                    go('business')
+                  }}
+                >
+                  Workspace
+                </NavButton>
+              </CoachPulse>
             </SlidingChipRow>
           </nav>
 
           <div className="flex shrink-0 items-center gap-1.5 text-sm sm:gap-2">
             <button
               type="button"
-              className={`md:hidden ${btnSecondary} !min-h-9 !px-2.5 !text-xs`}
+              className={`md:hidden ${btnSecondarySm}`}
               aria-expanded={menuOpen}
               aria-controls="mobile-nav"
               onClick={() => setMenuOpen((v) => !v)}
@@ -191,32 +237,25 @@ export default function Home() {
             </button>
             {signedIn ? (
               <>
-                <span className="hidden max-w-[180px] truncate text-ink-muted lg:inline">
+                <span className="hidden max-w-[180px] truncate text-sm text-ink-muted lg:inline">
                   {orgLabel ? `${orgLabel} · ` : ''}
                   {session?.user?.email}
                 </span>
                 {isPlatformAdmin && (
-                  <a
-                    href="/admin"
-                    className={`${btnSecondary} !min-h-9 !px-3 !text-xs sm:!min-h-11 sm:!px-4 sm:!text-sm`}
-                  >
+                  <a href="/admin" className={btnSecondarySm}>
                     Admin
                   </a>
                 )}
                 <button
                   type="button"
                   onClick={() => signOut({ callbackUrl: '/' })}
-                  className={`${btnSecondary} !min-h-9 !px-3 !text-xs sm:!min-h-11 sm:!px-4 sm:!text-sm`}
+                  className={btnSecondarySm}
                 >
                   Sign out
                 </button>
               </>
             ) : (
-              <button
-                type="button"
-                onClick={() => setAuthOpen(true)}
-                className={`${btnPrimary} !min-h-9 !px-3 !text-xs sm:!min-h-11 sm:!px-4 sm:!text-sm`}
-              >
+              <button type="button" onClick={() => setAuthOpen(true)} className={btnPrimarySm}>
                 Sign in
               </button>
             )}
@@ -244,10 +283,11 @@ export default function Home() {
                   type="button"
                   aria-current={surface === id ? 'page' : undefined}
                   onClick={() => go(id)}
-                  className={`rounded-lg px-3 py-2.5 text-left text-sm ${focusRing} ${
+                  className={`inline-flex items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm ${focusRing} ${
                     surface === id ? 'bg-ink text-paper' : 'text-ink hover:bg-paper'
                   }`}
                 >
+                  <KpiIcon icon={SURFACE_ICONS[id]} size={30} className="nx-chip-ico nx-chip-ico-lg" />
                   {label}
                 </button>
               ))}
@@ -256,12 +296,18 @@ export default function Home() {
         )}
       </header>
 
-      <main id="main" className="nx-shell nx-surface-enter py-5 sm:py-8">
+      <main
+        id="main"
+        className={`nx-shell nx-surface-enter ${
+          surface === 'studio' ? 'nx-studio-viewport py-2 sm:py-3' : 'py-5 sm:py-8'
+        }`}
+      >
         {surface === 'studio' && (
           <>
-            <StudioHero signedIn={signedIn} onSignIn={() => setAuthOpen(true)} />
+            <StudioHero signedIn={signedIn} onSignIn={() => setAuthOpen(true)} compact />
             {signedIn && !onboardingDismissed && (
               <OnboardingTips
+                compact
                 onDismiss={() => {
                   setOnboardingDismissed(true)
                   try {
@@ -273,7 +319,11 @@ export default function Home() {
                 onOpenBusiness={() => go('business', 'schemas')}
               />
             )}
-            <ExtractPanel key={`studio-${sessionKey}`} view="studio" />
+            <ExtractPanel
+              key={`studio-${sessionKey}`}
+              view="studio"
+              onOpenDocuments={() => go('documents')}
+            />
           </>
         )}
         {surface === 'documents' &&
@@ -282,6 +332,7 @@ export default function Home() {
               key={`library-${sessionKey}-${reviewJobId || 'none'}`}
               view="library"
               openJobId={reviewJobId}
+              onOpenDocuments={() => go('documents')}
             />
           ) : (
             <Gate
@@ -314,6 +365,8 @@ export default function Home() {
               tab={businessTab}
               onTab={(t) => go('business', t)}
               onOpenReview={() => go('review')}
+              onOpenStudio={() => go('studio')}
+              onOpenDocuments={() => go('documents')}
             />
           ) : (
             <Gate
@@ -325,6 +378,29 @@ export default function Home() {
       </main>
 
       {authOpen && <AuthDialog onClose={() => setAuthOpen(false)} />}
+
+      <FeatureTour
+        open={tourOpen}
+        onClose={() => {
+          setTourOpen(false)
+          coach.finishTour()
+        }}
+        onGoStudio={() => {
+          setTourOpen(false)
+          coach.finishTour()
+          go('studio')
+        }}
+        onGoDocuments={() => {
+          setTourOpen(false)
+          coach.finishTour()
+          go('documents')
+        }}
+        onGoWorkspace={() => {
+          setTourOpen(false)
+          coach.finishTour()
+          go('business')
+        }}
+      />
     </div>
   )
 }
@@ -332,24 +408,42 @@ export default function Home() {
 function OnboardingTips({
   onDismiss,
   onOpenBusiness,
+  compact = false,
 }: {
   onDismiss: () => void
   onOpenBusiness: () => void
+  compact?: boolean
 }) {
+  if (compact) {
+    return (
+      <section className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-card px-3 py-2 text-xs text-ink-secondary shadow-soft">
+        <p>
+          Drop a file → tick fields → download.{' '}
+          <button type="button" onClick={onOpenBusiness} className={`font-semibold text-brand-blue underline ${focusRing}`}>
+            Publish a schema
+          </button>{' '}
+          when you are ready for repeat work.
+        </p>
+        <button type="button" onClick={onDismiss} className={btnGhostCompact}>
+          Got it
+        </button>
+      </section>
+    )
+  }
   return (
     <section className="nx-panel mb-5 px-5 py-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="nx-kicker nx-kicker-coral">Getting started</p>
+          <p className="nx-kicker nx-kicker-coral">Nunexa will nudge you</p>
           <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-ink-secondary">
-            <li>Drop a PDF or photo in Studio and tick the fields you need.</li>
-            <li>Review low-confidence values, correct if needed, then export.</li>
+            <li>Drop a file in Studio — watch the arrows and follow the coach bubble.</li>
+            <li>Tick fields, hit Extract, then celebrate the details and download.</li>
             <li>
-              For repeat company documents,{' '}
+              When you are ready for repeat work,{' '}
               <button type="button" onClick={onOpenBusiness} className={`underline decoration-gold ${focusRing}`}>
                 publish a schema
               </button>{' '}
-              and call the API.
+              in Workspace.
             </li>
           </ol>
         </div>
@@ -361,9 +455,40 @@ function OnboardingTips({
   )
 }
 
-const btnGhostCompact = `rounded-xl px-2.5 py-1.5 text-xs font-semibold text-ink-muted hover:bg-gold-soft hover:text-brand-blue ${focusRing}`
+const btnGhostCompact = `nx-btn nx-btn-sm nx-btn-ghost`
 
-function StudioHero({ signedIn, onSignIn }: { signedIn: boolean; onSignIn: () => void }) {
+function StudioHero({
+  signedIn,
+  onSignIn,
+  compact = false,
+}: {
+  signedIn: boolean
+  onSignIn: () => void
+  compact?: boolean
+}) {
+  if (compact) {
+    return (
+      <section className="nx-studio-tagline mb-2 text-center">
+        <p className="nx-tagline-core">For people, not dashboards</p>
+        <p className="mt-1 text-xs text-ink-secondary sm:text-sm">
+          Drop a document. Keep the fields.
+          {!signedIn ? (
+            <>
+              {' '}
+              · One free try ·{' '}
+              <button
+                type="button"
+                onClick={onSignIn}
+                className={`font-semibold text-brand-blue underline decoration-brand-blue/35 underline-offset-2 ${focusRing}`}
+              >
+                Create an account
+              </button>
+            </>
+          ) : null}
+        </p>
+      </section>
+    )
+  }
   return (
     <section className="mb-5 text-center sm:mb-7">
       <p className="nx-kicker justify-center">For people, not dashboards</p>
@@ -399,6 +524,8 @@ function BusinessDesk({
   tab,
   onTab,
   onOpenReview,
+  onOpenStudio,
+  onOpenDocuments,
 }: {
   email?: string | null
   orgName?: string | null
@@ -406,6 +533,8 @@ function BusinessDesk({
   tab: BusinessTab
   onTab: (t: BusinessTab) => void
   onOpenReview: () => void
+  onOpenStudio: () => void
+  onOpenDocuments: () => void
 }) {
   return (
     <div className="space-y-6">
@@ -443,10 +572,11 @@ function BusinessDesk({
               aria-selected={tab === t.id}
               aria-pressed={tab === t.id}
               onClick={() => onTab(t.id)}
-              className={`nx-chip relative z-[1] shrink-0 px-3 py-2 text-sm sm:px-3.5 ${focusRing} ${
+              className={`nx-chip relative z-[1] inline-flex shrink-0 items-center gap-1.5 px-3 py-2 text-sm sm:px-3.5 ${focusRing} ${
                 tab === t.id ? 'is-active' : 'text-ink-muted hover:text-ink'
               }`}
             >
+              <KpiIcon icon={t.icon} size={28} className="nx-chip-ico" />
               <span className="sm:hidden">{t.short || t.label}</span>
               <span className="hidden sm:inline">{t.label}</span>
             </button>
@@ -460,6 +590,8 @@ function BusinessDesk({
             orgName={orgName}
             onNavigate={(t) => onTab(t as BusinessTab)}
             onOpenReview={onOpenReview}
+            onOpenStudio={onOpenStudio}
+            onOpenDocuments={onOpenDocuments}
           />
         )}
         {tab === 'schemas' && (
@@ -490,6 +622,9 @@ function Gate({
 }) {
   return (
     <section className="mx-auto max-w-xl rounded-2xl border border-line bg-card px-8 py-12 text-center shadow-soft">
+      <div className="nx-empty-ico mx-auto mb-4" aria-hidden>
+        <KpiIcon icon="key" size={64} />
+      </div>
       <h1 className="font-display text-3xl tracking-tight sm:text-4xl">{title}</h1>
       <p className="mt-4 text-sm leading-relaxed text-ink-secondary">{body}</p>
       <button type="button" onClick={onSignIn} className={`mt-6 ${btnPrimary}`}>
@@ -501,11 +636,13 @@ function Gate({
 
 function NavButton({
   chip,
+  icon,
   active,
   onClick,
   children,
 }: {
   chip: string
+  icon: KpiIconKey
   active: boolean
   onClick: () => void
   children: React.ReactNode
@@ -517,10 +654,11 @@ function NavButton({
       onClick={onClick}
       aria-current={active ? 'page' : undefined}
       aria-pressed={active}
-      className={`nx-chip relative z-[1] px-4 py-1.5 text-sm ${focusRing} ${
+      className={`nx-chip relative z-[1] inline-flex items-center gap-1.5 px-3.5 py-1.5 text-sm sm:px-4 ${focusRing} ${
         active ? 'is-active' : 'text-ink-muted hover:text-ink'
       }`}
     >
+      <KpiIcon icon={icon} size={32} className="nx-chip-ico nx-chip-ico-lg" />
       {children}
     </button>
   )

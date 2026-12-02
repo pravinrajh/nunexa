@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useConfirm } from './ui'
+import { btnSecondary, btnSecondarySm, useConfirm } from './ui'
 import { ApiPlayground } from './api-playground'
 
 type ApiKeyRow = {
@@ -511,7 +511,7 @@ export function SettingsPanel({
         <div className="rounded-2xl border border-line bg-card p-6 shadow-soft">
           <p className="nx-kicker">02 · Access</p>
           <h2 className="mt-1 font-display text-3xl tracking-tight">Get a key and connect your system</h2>
-          <p className="mt-2 max-w-2xl text-sm text-ink/70">
+          <p className="mt-2 max-w-2xl text-sm text-ink-secondary">
             Signed in as {email}. Create a key, send files to{' '}
             <code className="rounded bg-paper px-1">/api/v1/extractions</code> with the published schema id,
             and optionally receive the JSON on a webhook you control.
@@ -529,13 +529,13 @@ export function SettingsPanel({
             type="button"
             disabled={busy}
             onClick={() => load()}
-            className="rounded-full border border-ink/15 px-3 py-1 text-xs text-ink/70 hover:border-gold disabled:opacity-60"
+            className={btnSecondarySm}
           >
             Refresh balance
           </button>
         </div>
 
-        {billingLoading && <p className="text-xs text-ink/50">Loading authoritative entitlement state…</p>}
+        {billingLoading && <p className="text-xs text-ink-muted">Loading authoritative entitlement state…</p>}
 
         {billing?.test_mode && (
           <p className="text-xs text-amber-700">
@@ -558,7 +558,7 @@ export function SettingsPanel({
         )}
 
         {billing?.quota && (
-          <div className="space-y-1 text-sm text-ink/75">
+          <div className="space-y-1 text-sm text-ink-secondary">
             <p>
               Effective plan <code className="rounded bg-paper px-1">{billing.quota.plan_code}</code>
               {billing.quota.mode === 'paid_pages' && (
@@ -584,7 +584,7 @@ export function SettingsPanel({
             {(billing.quota.subscription_pages_remaining != null ||
               billing.quota.pack_pages_remaining != null) &&
               billing.quota.mode === 'paid_pages' && (
-                <p className="text-xs text-ink/55">
+                <p className="text-xs text-ink-muted">
                   Monthly allocation remaining: {billing.quota.subscription_pages_remaining ?? 0} pages ·
                   Prepaid page packs remaining: {billing.quota.pack_pages_remaining ?? 0} pages · Free
                   lifetime used: {billing.quota.free_used ?? 0}/{billing.quota.free_limit ?? 7}
@@ -594,7 +594,7 @@ export function SettingsPanel({
         )}
 
         {billing?.subscription && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-paper px-4 py-3 text-sm text-ink/75">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-paper px-4 py-3 text-sm text-ink-secondary">
             <span>
               Subscription <strong>{billing.subscription.plan_name}</strong> · status{' '}
               <code className="rounded bg-card px-1 text-xs">{billing.subscription.status}</code>
@@ -616,7 +616,7 @@ export function SettingsPanel({
         )}
 
         {billing?.ledger && (
-          <p className="text-xs text-ink/50">
+          <p className="text-xs text-ink-muted">
             Consumed ledger: {billing.ledger.jobs} completed jobs · {billing.ledger.billable_pages}{' '}
             billable pages · ≈ ₹{Number(billing.ledger.cost_inr_estimate).toFixed(2)} estimated cost
           </p>
@@ -624,7 +624,7 @@ export function SettingsPanel({
 
         {subscriptionPlans.length > 0 && (
           <div className="space-y-1.5">
-            <p className="text-xs uppercase tracking-[0.14em] text-ink/50">Monthly plans (30-day cycle)</p>
+            <p className="nx-type-micro text-ink-muted">Monthly plans (30-day cycle)</p>
             <div className="flex flex-wrap gap-2">
               {subscriptionPlans.map((p) => (
                 <button
@@ -632,7 +632,7 @@ export function SettingsPanel({
                   type="button"
                   disabled={busy}
                   onClick={() => buyPlan(p.code)}
-                  className="rounded-full border border-ink/15 bg-paper px-4 py-2 text-sm hover:border-gold disabled:opacity-60"
+                  className={btnSecondary}
                 >
                   Subscribe {p.name} — ₹{p.price_inr} / {p.pages_granted} pages
                 </button>
@@ -643,7 +643,7 @@ export function SettingsPanel({
 
         {packPlans.length > 0 && (
           <div className="space-y-1.5">
-            <p className="text-xs uppercase tracking-[0.14em] text-ink/50">
+            <p className="nx-type-micro text-ink-muted">
               Prepaid page packs (stackable, never overwrite existing credits)
             </p>
             <div className="flex flex-wrap gap-2">
@@ -653,7 +653,7 @@ export function SettingsPanel({
                   type="button"
                   disabled={busy}
                   onClick={() => buyPlan(p.code)}
-                  className="rounded-full border border-ink/15 bg-paper px-4 py-2 text-sm hover:border-gold disabled:opacity-60"
+                  className={btnSecondary}
                 >
                   Buy {p.name} — ₹{p.price_inr} / {p.pages_granted} pages
                 </button>
@@ -664,7 +664,7 @@ export function SettingsPanel({
 
         {billing?.purchase_history && billing.purchase_history.length > 0 && (
           <div className="space-y-1 pt-2">
-            <p className="text-xs uppercase tracking-[0.14em] text-ink/50">Purchase & payment status</p>
+            <p className="nx-type-micro text-ink-muted">Purchase & payment status</p>
             <ul className="max-h-36 overflow-auto divide-y divide-ink/10 rounded-2xl border border-ink/10 bg-paper text-xs">
               {billing.purchase_history.slice(0, 8).map((item) => (
                 <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
@@ -672,7 +672,7 @@ export function SettingsPanel({
                     {item.plan_name} ({item.purchase_kind.replace('_', ' ')}) · {item.granted_pages} pages · ₹
                     {item.amount_inr}
                   </span>
-                  <span className="text-ink/60">
+                  <span className="text-ink-muted">
                     <code>{item.status}</code> · {new Date(item.created_at).toLocaleDateString()}
                   </span>
                 </li>
@@ -683,7 +683,7 @@ export function SettingsPanel({
 
         {billing?.usage_history && billing.usage_history.length > 0 && (
           <div className="space-y-1 pt-1">
-            <p className="text-xs uppercase tracking-[0.14em] text-ink/50">Recent ledger activity</p>
+            <p className="nx-type-micro text-ink-muted">Recent ledger activity</p>
             <ul className="max-h-36 overflow-auto divide-y divide-ink/10 rounded-2xl border border-ink/10 bg-paper text-xs">
               {billing.usage_history.slice(0, 8).map((u) => (
                 <li key={u.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
@@ -693,7 +693,7 @@ export function SettingsPanel({
                     {u.billable_pages ? ` · ${u.billable_pages}p` : ''}
                     {u.pages_delta !== 0 ? ` (${u.pages_delta > 0 ? `+${u.pages_delta}` : u.pages_delta} bal)` : ''}
                   </span>
-                  <span className="text-ink/55">{new Date(u.created_at).toLocaleString()}</span>
+                  <span className="text-ink-muted">{new Date(u.created_at).toLocaleString()}</span>
                 </li>
               ))}
             </ul>
@@ -702,7 +702,7 @@ export function SettingsPanel({
 
         {billing?.credit_lots && billing.credit_lots.length > 0 && (
           <div className="space-y-1 pt-1">
-            <p className="text-xs uppercase tracking-[0.14em] text-ink/50">Credit lots (authoritative)</p>
+            <p className="nx-type-micro text-ink-muted">Credit lots (authoritative)</p>
             <ul className="max-h-40 overflow-auto divide-y divide-ink/10 rounded-2xl border border-ink/10 bg-paper text-xs">
               {billing.credit_lots.map((lot) => (
                 <li key={lot.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
@@ -711,14 +711,14 @@ export function SettingsPanel({
                     {lot.granted_pages} left
                     {lot.reserved_pages > 0 ? ` (${lot.reserved_pages} reserved)` : ''}
                   </span>
-                  <span className="text-ink/55">
+                  <span className="text-ink-muted">
                     <code>{lot.status}</code>
                     {lot.expires_at ? ` · expires ${new Date(lot.expires_at).toLocaleDateString()}` : ' · no expiry'}
                   </span>
                 </li>
               ))}
             </ul>
-            <p className="text-[11px] text-ink/45">
+            <p className="text-xs text-ink-muted">
               Balances come from the server. Failed jobs release reservations — they do not permanently consume
               paid pages.
             </p>
@@ -731,7 +731,7 @@ export function SettingsPanel({
       <>
       <div className="rounded-[28px] border border-ink/10 bg-card shadow-sheet p-6 space-y-3">
         <h3 className="font-display text-2xl">API key</h3>
-        <p className="text-sm text-ink/65">
+        <p className="text-sm text-ink-secondary">
           Shown once. Put it on your server as <code className="rounded bg-paper px-1 text-xs">Authorization: Bearer …</code>.
           Do not ship it in a browser app.
         </p>
@@ -769,13 +769,13 @@ export function SettingsPanel({
               )}
             </li>
           ))}
-          {keys.length === 0 && <li className="text-xs text-ink/50">No keys yet.</li>}
+          {keys.length === 0 && <li className="text-xs text-ink-muted">No keys yet.</li>}
         </ul>
       </div>
 
       <div className="rounded-[28px] border border-ink/10 bg-card shadow-sheet p-6 space-y-3">
         <h3 className="font-display text-2xl">Where results should arrive</h3>
-        <p className="text-xs text-ink/50">
+        <p className="text-xs text-ink-muted">
           HMAC: <code>X-Signature = sha256(HMAC(secret, timestamp + &quot;.&quot; + body))</code>. Failed
           deliveries retry with exponential backoff (up to 5 attempts).
         </p>
@@ -817,7 +817,7 @@ export function SettingsPanel({
 
       <div className="rounded-[28px] border border-ink/10 bg-card shadow-sheet p-6 space-y-3">
         <h3 className="font-display text-2xl">Webhook deliveries</h3>
-        <p className="text-xs text-ink/50">Payload bodies are not shown. Retry failed or dead deliveries.</p>
+        <p className="text-xs text-ink-muted">Payload bodies are not shown. Retry failed or dead deliveries.</p>
         <ul className="space-y-2 text-sm">
           {deliveries.map((row) => (
             <li
@@ -829,7 +829,7 @@ export function SettingsPanel({
                   {row.event_type}
                   {row.job_id ? ` · job ${row.job_id.slice(0, 8)}…` : ''}
                 </span>
-                <span className="mt-0.5 block truncate text-xs text-ink/55">
+                <span className="mt-0.5 block truncate text-xs text-ink-muted">
                   {row.status} · attempts {row.attempt_count}
                   {row.last_status_code != null ? ` · HTTP ${row.last_status_code}` : ''}
                   {row.last_error ? ` · ${row.last_error}` : ''}
@@ -849,7 +849,7 @@ export function SettingsPanel({
               )}
             </li>
           ))}
-          {deliveries.length === 0 && <li className="text-xs text-ink/50">No deliveries yet.</li>}
+          {deliveries.length === 0 && <li className="text-xs text-ink-muted">No deliveries yet.</li>}
         </ul>
       </div>
       </>
@@ -859,11 +859,11 @@ export function SettingsPanel({
       <div className="rounded-[28px] border border-ink/10 bg-card shadow-sheet p-6 space-y-3">
         <h3 className="font-display text-2xl">Usage by schema</h3>
         {usageRows.length === 0 ? (
-          <p className="text-sm text-ink/55">No schema usage recorded yet.</p>
+          <p className="text-sm text-ink-muted">No schema usage recorded yet.</p>
         ) : (
           <div className="overflow-x-auto rounded-2xl border border-ink/10">
             <table className="min-w-full text-left text-sm">
-              <thead className="bg-paper text-xs uppercase tracking-wide text-ink/50">
+              <thead className="bg-paper text-xs uppercase tracking-wide text-ink-muted">
                 <tr>
                   <th className="px-3 py-2 font-medium">Schema</th>
                   <th className="px-3 py-2 font-medium">Jobs</th>
@@ -877,7 +877,7 @@ export function SettingsPanel({
                     <td className="px-3 py-2">
                       {row.template_name || row.template_id || '—'}
                       {row.template_name && row.template_id ? (
-                        <span className="mt-0.5 block text-[11px] text-ink/45">{row.template_id}</span>
+                        <span className="mt-0.5 block text-xs text-ink-muted">{row.template_id}</span>
                       ) : null}
                     </td>
                     <td className="px-3 py-2">{row.jobs ?? '—'}</td>
@@ -898,12 +898,12 @@ export function SettingsPanel({
       <>
       <div className="rounded-[28px] border border-ink/10 bg-card shadow-sheet p-6 space-y-3">
         <h3 className="font-display text-2xl">API quickstart</h3>
-        <p className="text-sm text-ink/65">
+        <p className="text-sm text-ink-secondary">
           Authentication: <code className="rounded bg-paper px-1 text-xs">Authorization: Bearer nx_live_…</code>.
           Supported uploads: PDF and common images. Revoked keys return 401. Full reference lives in the
           repository <code className="rounded bg-paper px-1 text-xs">docs/API.md</code>.
         </p>
-        <pre className="overflow-auto rounded-2xl bg-ink p-4 text-[11px] leading-relaxed text-paper whitespace-pre-wrap">{`# 1) Create a key (Keys tab), copy the schema id
+        <pre className="overflow-auto rounded-2xl bg-ink p-4 text-xs leading-relaxed text-paper whitespace-pre-wrap">{`# 1) Create a key (Keys tab), copy the schema id
 export NUNEXA_KEY='nx_live_…'
 export TEMPLATE_ID='…'   # from Schemas tab or GET /api/v1/templates
 

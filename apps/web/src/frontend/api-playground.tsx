@@ -91,7 +91,7 @@ export function ApiPlayground() {
     <div className="space-y-3">
       <div>
         <h3 className="font-display text-2xl">API playground</h3>
-        <p className="mt-1 text-sm text-ink/65">
+        <p className="mt-1 text-sm text-ink-secondary">
           Call read-only public API routes from this browser. Leave the key blank to use your signed-in
           session, or paste a live <code className="rounded bg-paper px-1 text-xs">nx_live_…</code> key.
         </p>
@@ -110,14 +110,14 @@ export function ApiPlayground() {
         ))}
       </div>
 
-      <p className="text-xs text-ink/50">
+      <p className="text-xs text-ink-muted">
         <code className="rounded bg-paper px-1">
           {endpoint.method} {endpoint.path}
         </code>{' '}
         — {endpoint.note}
       </p>
 
-      <label className="block text-xs text-ink/60">
+      <label className="block text-xs text-ink-muted">
         <span className="mb-1 block">API key (optional)</span>
         <input
           type="password"
@@ -138,9 +138,9 @@ export function ApiPlayground() {
       {(status != null || body) && (
         <div className="rounded-2xl border border-ink/10 bg-ink p-4 text-paper">
           {status != null && (
-            <p className="mb-2 text-xs uppercase tracking-wide text-paper/70">HTTP {status}</p>
+            <p className="mb-2 text-xs uppercase tracking-wide text-white/70">HTTP {status}</p>
           )}
-          <pre className="max-h-80 overflow-auto whitespace-pre-wrap text-[11px] leading-relaxed">
+          <pre className="max-h-80 overflow-auto whitespace-pre-wrap text-xs leading-relaxed">
             {body}
           </pre>
         </div>

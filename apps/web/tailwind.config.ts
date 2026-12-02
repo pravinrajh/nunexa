@@ -66,8 +66,8 @@ export default {
         "3xl": "1.25rem",
       },
       fontFamily: {
-        sans: ["var(--font-sans)", "Public Sans", "system-ui", "sans-serif"],
-        display: ["var(--font-display)", "Barlow", "var(--font-sans)", "system-ui", "sans-serif"],
+        sans: ["var(--font-sans)", "Outfit", "system-ui", "sans-serif"],
+        display: ["var(--font-display)", "Fraunces", "var(--font-sans)", "system-ui", "sans-serif"],
       },
       boxShadow: {
         soft: "0 1px 2px rgba(22, 28, 36, 0.04), 0 8px 20px -8px rgba(22, 28, 36, 0.1)",

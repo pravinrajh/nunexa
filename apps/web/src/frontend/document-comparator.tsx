@@ -254,7 +254,7 @@ export function DocumentSourcePane({
                   onSelectField?.(t.key)
                   setTab('text')
                 }}
-                className="inline-flex max-w-full items-center gap-1.5 truncate rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-shadow"
+                className="inline-flex max-w-full items-center gap-1.5 truncate rounded-full border px-2.5 py-1 text-xs font-semibold transition-shadow"
                 style={{
                   backgroundColor: color.bg,
                   borderColor: active ? color.ring : 'transparent',

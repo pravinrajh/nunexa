@@ -82,7 +82,7 @@ export default function AdminAuditPage() {
         <div className="overflow-x-auto rounded-2xl border border-line bg-white">
           <table className="w-full min-w-[48rem] text-left text-sm">
             <thead>
-              <tr className="border-b border-line text-[11px] uppercase tracking-wider text-ink-muted">
+              <tr className="border-b border-line nx-type-micro text-ink-muted">
                 <th className="px-4 py-3">Action</th>
                 <th className="px-4 py-3">Org</th>
                 <th className="px-4 py-3">Actor</th>

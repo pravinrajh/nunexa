@@ -1,27 +1,9 @@
 'use client'
 
 import { useEffect, useState, type ReactNode } from 'react'
-import {
-  Activity,
-  BookOpen,
-  Boxes,
-  Brain,
-  ChevronLeft,
-  ChevronRight,
-  CreditCard,
-  FileStack,
-  FileText,
-  KeyRound,
-  LayoutDashboard,
-  Menu,
-  ScanSearch,
-  Settings2,
-  Shield,
-  Users,
-  Workflow,
-  X,
-} from 'lucide-react'
+import { ChevronLeft, ChevronRight, Menu, Settings2, Shield, X } from 'lucide-react'
 import { btnGhost, btnPrimary, btnSecondary, focusRing } from './ui'
+import { KpiIcon } from './kpi-icons'
 
 export type NavId =
   | 'overview'
@@ -53,32 +35,32 @@ const NAV_GROUPS: NavGroup[] = [
   {
     label: 'Work',
     items: [
-      { id: 'overview', label: 'Overview', icon: <LayoutDashboard /> },
-      { id: 'studio', label: 'Studio', icon: <ScanSearch />, guestAllowed: true },
-      { id: 'documents', label: 'Documents', icon: <FileStack /> },
-      { id: 'review', label: 'Review', icon: <FileText /> },
+      { id: 'overview', label: 'Overview', icon: <KpiIcon icon="building" size={34} className="nx-nav-sticker" /> },
+      { id: 'studio', label: 'Studio', icon: <KpiIcon icon="studio" size={34} className="nx-nav-sticker" />, guestAllowed: true },
+      { id: 'documents', label: 'Documents', icon: <KpiIcon icon="assets" size={34} className="nx-nav-sticker" /> },
+      { id: 'review', label: 'Review', icon: <KpiIcon icon="review" size={34} className="nx-nav-sticker" /> },
     ],
   },
   {
     label: 'Intelligence',
     items: [
-      { id: 'schemas', label: 'Schemas', icon: <Boxes /> },
-      { id: 'memory', label: 'Memory', icon: <Brain /> },
-      { id: 'workflows', label: 'Workflows', icon: <Workflow /> },
+      { id: 'schemas', label: 'Schemas', icon: <KpiIcon icon="box" size={34} className="nx-nav-sticker" /> },
+      { id: 'memory', label: 'Memory', icon: <KpiIcon icon="memory" size={34} className="nx-nav-sticker" /> },
+      { id: 'workflows', label: 'Workflows', icon: <KpiIcon icon="workflow" size={34} className="nx-nav-sticker" /> },
     ],
   },
   {
     label: 'Developer',
     items: [
-      { id: 'keys', label: 'API & webhooks', icon: <KeyRound /> },
-      { id: 'docs', label: 'API docs', icon: <BookOpen /> },
-      { id: 'usage', label: 'Usage', icon: <Activity /> },
-      { id: 'billing', label: 'Billing', icon: <CreditCard /> },
+      { id: 'keys', label: 'API & webhooks', icon: <KpiIcon icon="key" size={34} className="nx-nav-sticker" /> },
+      { id: 'docs', label: 'API docs', icon: <KpiIcon icon="docs" size={34} className="nx-nav-sticker" /> },
+      { id: 'usage', label: 'Usage', icon: <KpiIcon icon="clock" size={34} className="nx-nav-sticker" /> },
+      { id: 'billing', label: 'Billing', icon: <KpiIcon icon="billing" size={34} className="nx-nav-sticker" /> },
     ],
   },
   {
     label: 'Organisation',
-    items: [{ id: 'team', label: 'Team & org', icon: <Users /> }],
+    items: [{ id: 'team', label: 'Team & org', icon: <KpiIcon icon="users" size={34} className="nx-nav-sticker" /> }],
   },
 ]
 
@@ -184,7 +166,7 @@ export function AppShell({
             </span>
             <span className="nx-sidebar-meta min-w-0">
               <span className="block truncate text-sm font-semibold tracking-tight">Nunexa</span>
-              <span className="block truncate text-[10px] text-white/50">Document intelligence</span>
+              <span className="block truncate nx-type-caption text-white/50">Document intelligence</span>
             </span>
           </button>
           <button
@@ -244,7 +226,7 @@ export function AppShell({
             <p className="truncate text-xs font-medium text-white/90">
               {signedIn ? orgLabel || 'Organisation' : 'Guest'}
             </p>
-            <p className="truncate text-[11px] text-white/45">
+            <p className="truncate text-xs text-white/45">
               {signedIn ? email || 'Signed in' : 'One free extract'}
             </p>
           </div>

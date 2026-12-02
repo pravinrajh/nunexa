@@ -87,14 +87,14 @@ export function WorkflowsPanel() {
           definition editing is not available in the API yet — this console is for inspection and run sync.
         </p>
         <div className="mt-3 flex justify-end">
-          <button type="button" onClick={() => void load()} className={`rounded-full border border-line px-3 py-1.5 text-xs ${focusRing}`}>
+          <button type="button" onClick={() => void load()} className="nx-btn nx-btn-sm nx-btn-secondary">
             Refresh
           </button>
         </div>
         {error && <p className="mt-3 text-sm text-[var(--nx-danger)]">{error}</p>}
         {loading && <p className="mt-4 text-sm text-ink-muted">Loading…</p>}
         {!loading && defs.length === 0 && (
-          <EmptyState title="No workflow definitions" body="Builtin definitions seed on first API access." />
+          <EmptyState title="No workflow definitions" body="Builtin definitions seed on first API access." icon="workflow" />
         )}
         {!loading && defs.length > 0 && (
           <ul className="mt-4 divide-y divide-line overflow-hidden rounded-2xl border border-line">

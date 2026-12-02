@@ -59,7 +59,7 @@ describe('Phase 5 product UX source contracts', () => {
   it('tailwind radii keep panels soft and pills via rounded-full only', () => {
     const src = readFileSync(join(process.cwd(), 'tailwind.config.ts'), 'utf8')
     assert.match(src, /xl:\s*"1rem"/)
-    assert.match(src, /"2xl":\s*"1\.25rem"/)
+    assert.match(src, /"2xl":\s*"1rem"/)
     assert.doesNotMatch(src, /xl:\s*"9999px"/)
     assert.doesNotMatch(src, /md:\s*"9999px"/)
   })

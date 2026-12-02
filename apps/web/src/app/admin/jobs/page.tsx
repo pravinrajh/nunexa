@@ -71,7 +71,7 @@ export default function AdminJobsPage() {
         <div className="overflow-x-auto rounded-2xl border border-line bg-white">
           <table className="w-full min-w-[44rem] text-left text-sm">
             <thead>
-              <tr className="border-b border-line text-[11px] uppercase tracking-wider text-ink-muted">
+              <tr className="border-b border-line nx-type-micro text-ink-muted">
                 <th className="px-4 py-3">Job</th>
                 <th className="px-4 py-3">Org</th>
                 <th className="px-4 py-3">Status</th>
@@ -92,7 +92,7 @@ export default function AdminJobsPage() {
                       status={j.status}
                       tone={j.status === 'completed' ? 'ok' : j.status === 'failed' ? 'error' : 'warn'}
                     />
-                    {j.error_code && <div className="text-[10px] text-[var(--nx-danger)]">{j.error_code}</div>}
+                    {j.error_code && <div className="text-xs text-[var(--nx-danger)]">{j.error_code}</div>}
                   </td>
                   <td className="px-4 py-3">{j.channel}</td>
                   <td className="px-4 py-3">{j.page_count ?? '—'}</td>

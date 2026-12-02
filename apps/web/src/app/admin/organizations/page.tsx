@@ -54,9 +54,13 @@ export default function AdminOrganizationsPage() {
 
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="font-display text-3xl font-bold">Organisations</h1>
-        <p className="mt-1 text-sm text-ink-secondary">Tenant directory — no document contents.</p>
+      <div className="flex items-start gap-3">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/raghul_icons/building.png" alt="" width={56} height={56} className="kpi-ico-png mt-0.5" draggable={false} />
+        <div>
+          <h1 className="font-display text-3xl font-bold">Organisations</h1>
+          <p className="mt-1 text-sm text-ink-secondary">Tenant directory — no document contents.</p>
+        </div>
       </div>
       <input
         value={q}
@@ -71,7 +75,7 @@ export default function AdminOrganizationsPage() {
         <div className="overflow-x-auto rounded-2xl border border-line bg-white">
           <table className="w-full min-w-[40rem] text-left text-sm">
             <thead>
-              <tr className="border-b border-line text-[11px] uppercase tracking-wider text-ink-muted">
+              <tr className="border-b border-line nx-type-micro text-ink-muted">
                 <th className="px-4 py-3">Name</th>
                 <th className="px-4 py-3">Status</th>
                 <th className="px-4 py-3">Members</th>

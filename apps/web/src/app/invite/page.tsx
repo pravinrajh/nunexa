@@ -86,7 +86,7 @@ function InviteAcceptForm() {
       <p className="text-sm text-ink-secondary">
         Signed in as <strong>{session.user.email}</strong>. The invite email must match this address.
       </p>
-      <label className="block text-xs text-ink/60">
+      <label className="block text-xs text-ink-muted">
         <span className="mb-1 block">Invite token</span>
         <input
           value={token}

@@ -313,7 +313,7 @@ export function TemplatesPanel({ canManage = false }: { canManage?: boolean }) {
       <div className="rounded-2xl border border-line bg-card p-5 shadow-soft sm:p-6">
         <p className="nx-kicker">01 · Schemas</p>
         <h2 className="mt-1 font-display text-3xl tracking-tight">Documents your system expects</h2>
-        <p className="mt-2 max-w-2xl text-sm text-ink/70">
+        <p className="mt-2 max-w-2xl text-sm text-ink-secondary">
           Each schema is one document type: invoice, purchase order, receipt, or KYC. Publish it when the
           field names match what your ERP already stores. A published schema stays fixed so live calls do
           not drift.
@@ -328,7 +328,7 @@ export function TemplatesPanel({ canManage = false }: { canManage?: boolean }) {
         {canManage && (
         <form onSubmit={createTemplate} className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-end">
           <label className="text-sm sm:w-56">
-            <span className="mb-1 block text-ink/70">Name</span>
+            <span className="mb-1 block text-ink-secondary">Name</span>
             <input
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
@@ -337,7 +337,7 @@ export function TemplatesPanel({ canManage = false }: { canManage?: boolean }) {
             />
           </label>
           <label className="text-sm sm:w-40">
-            <span className="mb-1 block text-ink/70">Type</span>
+            <span className="mb-1 block text-ink-secondary">Type</span>
             <select
               value={newType}
               onChange={(e) => setNewType(e.target.value)}
@@ -376,6 +376,7 @@ export function TemplatesPanel({ canManage = false }: { canManage?: boolean }) {
         <EmptyState
           title="No schemas yet"
           body="Seed the starter Invoice and KYC schemas, or create a draft above to define your own document type."
+          icon="box"
           action={seedButton}
         />
       ) : (
@@ -401,7 +402,7 @@ export function TemplatesPanel({ canManage = false }: { canManage?: boolean }) {
                       <div className="font-medium">{t.name}</div>
                       <div
                         className={`mt-0.5 flex flex-wrap items-center gap-1.5 text-xs ${
-                          selected ? 'text-paper/70' : 'text-ink/50'
+                          selected ? 'text-white/70' : 'text-ink-muted'
                         }`}
                       >
                         <span>
@@ -416,7 +417,7 @@ export function TemplatesPanel({ canManage = false }: { canManage?: boolean }) {
                   </li>
                 )
               })}
-              {!loaded && <li className="text-xs text-ink/50">Loading…</li>}
+              {!loaded && <li className="text-xs text-ink-muted">Loading…</li>}
             </ul>
           </div>
 
@@ -431,7 +432,7 @@ export function TemplatesPanel({ canManage = false }: { canManage?: boolean }) {
                       tone={active.is_published ? 'ok' : 'warn'}
                     />
                   </div>
-                  <p className="mt-1 text-xs text-ink/50">
+                  <p className="mt-1 text-xs text-ink-muted">
                     {active.document_type} · version {active.version}
                     {active.is_published ? ' · locked (published)' : ' · editable draft'}
                   </p>
@@ -501,7 +502,7 @@ export function TemplatesPanel({ canManage = false }: { canManage?: boolean }) {
                     <button
                       type="button"
                       onClick={addField}
-                      className={`${btnSecondary} !min-h-9 !px-3 !py-1 !text-xs`}
+                      className={`${btnSecondary} nx-btn-sm`}
                     >
                       + Add field
                     </button>
@@ -535,7 +536,7 @@ export function TemplatesPanel({ canManage = false }: { canManage?: boolean }) {
                         key={f.clientId}
                         className="grid gap-2 rounded-2xl border border-ink/10 bg-paper/50 p-3 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)_auto]"
                       >
-                        <label className="text-xs text-ink/60">
+                        <label className="text-xs text-ink-muted">
                           <span className="mb-1 block">Name</span>
                           <input
                             disabled={readOnly}
@@ -545,7 +546,7 @@ export function TemplatesPanel({ canManage = false }: { canManage?: boolean }) {
                             placeholder="field_name"
                           />
                         </label>
-                        <label className="text-xs text-ink/60">
+                        <label className="text-xs text-ink-muted">
                           <span className="mb-1 block">Type</span>
                           <input
                             disabled={readOnly}
@@ -556,7 +557,7 @@ export function TemplatesPanel({ canManage = false }: { canManage?: boolean }) {
                           />
                         </label>
                         <div className="flex items-end justify-between gap-3 sm:justify-start">
-                          <label className="flex items-center gap-2 pb-2 text-xs text-ink/70">
+                          <label className="flex items-center gap-2 pb-2 text-xs text-ink-secondary">
                             <input
                               type="checkbox"
                               disabled={readOnly}
@@ -576,7 +577,7 @@ export function TemplatesPanel({ canManage = false }: { canManage?: boolean }) {
                             </button>
                           )}
                         </div>
-                        <label className="text-xs text-ink/60 sm:col-span-3">
+                        <label className="text-xs text-ink-muted sm:col-span-3">
                           <span className="mb-1 block">Description</span>
                           <input
                             disabled={readOnly}
@@ -594,13 +595,13 @@ export function TemplatesPanel({ canManage = false }: { canManage?: boolean }) {
 
               <div>
                 <h4 className="text-sm font-medium">JSON schema preview</h4>
-                <p className="mt-1 text-xs text-ink/50">
+                <p className="mt-1 text-xs text-ink-muted">
                   Illustrative sample values showing the shape of an extraction result.
                 </p>
                 <pre
                   tabIndex={0}
                   aria-label="Sample JSON output for this schema"
-                  className={`mt-2 max-h-64 overflow-auto rounded-2xl border border-ink/10 bg-paper p-3 text-xs font-mono text-ink/80 ${focusRing}`}
+                  className={`mt-2 max-h-64 overflow-auto rounded-2xl border border-ink/10 bg-paper p-3 text-xs font-mono text-ink-secondary ${focusRing}`}
                 >
                   {JSON.stringify(preview, null, 2)}
                 </pre>
@@ -613,13 +614,13 @@ export function TemplatesPanel({ canManage = false }: { canManage?: boolean }) {
                     <button
                       type="button"
                       onClick={addRule}
-                      className={`${btnSecondary} !min-h-9 !px-3 !py-1 !text-xs`}
+                      className={`${btnSecondary} nx-btn-sm`}
                     >
                       + Add rule
                     </button>
                   )}
                 </div>
-                <p className="mt-1 text-xs text-ink/50">
+                <p className="mt-1 text-xs text-ink-muted">
                   Regex rules run before the LLM on matching layouts. Save the draft to persist. Published
                   schemas are immutable — clone to edit.
                 </p>
@@ -634,7 +635,7 @@ export function TemplatesPanel({ canManage = false }: { canManage?: boolean }) {
                         key={`rule-${i}`}
                         className="grid gap-2 rounded-2xl border border-ink/10 bg-paper/50 p-3 sm:grid-cols-2"
                       >
-                        <label className="text-xs text-ink/60">
+                        <label className="text-xs text-ink-muted">
                           <span className="mb-1 block">Field</span>
                           <input
                             disabled={readOnly}
@@ -645,7 +646,7 @@ export function TemplatesPanel({ canManage = false }: { canManage?: boolean }) {
                             list={`field-options-${active.id}`}
                           />
                         </label>
-                        <label className="text-xs text-ink/60">
+                        <label className="text-xs text-ink-muted">
                           <span className="mb-1 block">Capture group</span>
                           <input
                             type="number"
@@ -656,7 +657,7 @@ export function TemplatesPanel({ canManage = false }: { canManage?: boolean }) {
                             className={inputClass}
                           />
                         </label>
-                        <label className="text-xs text-ink/60 sm:col-span-2">
+                        <label className="text-xs text-ink-muted sm:col-span-2">
                           <span className="mb-1 block">Pattern (regex)</span>
                           <input
                             disabled={readOnly}
@@ -666,7 +667,7 @@ export function TemplatesPanel({ canManage = false }: { canManage?: boolean }) {
                             placeholder="Invoice\\s*No[:.]?\\s*([A-Z0-9/-]+)"
                           />
                         </label>
-                        <label className="text-xs text-ink/60 sm:col-span-2">
+                        <label className="text-xs text-ink-muted sm:col-span-2">
                           <span className="mb-1 block">Description (optional)</span>
                           <input
                             disabled={readOnly}

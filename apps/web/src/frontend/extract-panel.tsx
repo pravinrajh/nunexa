@@ -27,6 +27,14 @@ import {
 } from './ui'
 import { SlidingChipRow } from './sliding-chip-row'
 import {
+  CoachPulse,
+  DropCoach,
+  FingerPointer,
+  TadaBanner,
+  useCoach,
+} from './coach'
+import { KpiIcon, type KpiIconKey } from './kpi-icons'
+import {
   buildHighlightTerms,
   ComparatorShell,
   DocumentSourcePane,
@@ -140,12 +148,12 @@ const CANCELABLE = new Set(['queued', 'awaiting_selection', 'queued_extract'])
 const FAILED_STATES = new Set(['failed', 'canceled', 'cancelled'])
 
 const TOOLS = [
-  { id: 'gst', title: 'GST invoice', line: 'GSTIN, invoice number, tax, total' },
-  { id: 'invoice', title: 'Invoice', line: 'Vendor, dates, amounts' },
-  { id: 'receipt', title: 'Receipt', line: 'Merchant, paid amount, method' },
-  { id: 'po', title: 'Purchase order', line: 'PO number, buyer, lines' },
-  { id: 'kyc', title: 'KYC', line: 'PAN, Aadhaar, identity fields' },
-  { id: 'scan', title: 'Camera scan', line: 'A photo of the paper' },
+  { id: 'gst', title: 'GST invoice', line: 'GSTIN, invoice number, tax, total', icon: 'assets' as KpiIconKey },
+  { id: 'invoice', title: 'Invoice', line: 'Vendor, dates, amounts', icon: 'box' as KpiIconKey },
+  { id: 'receipt', title: 'Receipt', line: 'Merchant, paid amount, method', icon: 'check' as KpiIconKey },
+  { id: 'po', title: 'Purchase order', line: 'PO number, buyer, lines', icon: 'stock' as KpiIconKey },
+  { id: 'kyc', title: 'KYC', line: 'PAN, Aadhaar, identity fields', icon: 'users' as KpiIconKey },
+  { id: 'scan', title: 'Camera scan', line: 'A photo of the paper', icon: 'drop' as KpiIconKey },
 ] as const
 
 type ToolId = (typeof TOOLS)[number]['id']
@@ -292,15 +300,19 @@ function statusTone(status: string): 'neutral' | 'ok' | 'warn' | 'error' {
 export function ExtractPanel({
   view = 'studio',
   openJobId,
+  onOpenDocuments,
 }: {
   view?: 'studio' | 'library'
   /** When set (e.g. from Review Center), open this job. */
   openJobId?: string | null
+  onOpenDocuments?: () => void
 }) {
   const { data: session, status: sessionStatus } = useSession()
   const sessionKey = session?.user?.id ?? 'guest'
   const sessionKeyRef = useRef(sessionKey)
   sessionKeyRef.current = sessionKey
+  const coach = useCoach()
+  const [tadaOpen, setTadaOpen] = useState(true)
 
   const inputRef = useRef<HTMLInputElement>(null)
   const cameraRef = useRef<HTMLInputElement>(null)
@@ -812,6 +824,14 @@ export function ExtractPanel({
   const failed = !!job && FAILED_STATES.has(job.status)
   const step = !job ? 1 : job.extracted ? 3 : 2
 
+  useEffect(() => {
+    if (job?.extracted && ['completed', 'review_required'].includes(job.status)) {
+      coach.markSuccess()
+      setTadaOpen(true)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- celebrate once per completed extract
+  }, [job?.id, job?.extracted, job?.status])
+
   const liveMessage = error
     ? `Error: ${error}`
     : job
@@ -839,6 +859,13 @@ export function ExtractPanel({
       saving={saving}
       onSave={saveCorrections}
       retryJob={retryJob}
+      tadaOpen={tadaOpen}
+      onDismissTada={() => {
+        setTadaOpen(false)
+        coach.dismiss(`tada-${job.id}`)
+      }}
+      showTada={!coach.isDismissed(`tada-${job.id}`)}
+      onOpenDocuments={onOpenDocuments}
     />
   ) : null
 
@@ -849,9 +876,9 @@ export function ExtractPanel({
       <div className="space-y-6">
         <LiveRegion>{liveMessage}</LiveRegion>
         <section>
-          <p className="text-xs uppercase tracking-[0.28em] text-gold">Stored results</p>
+          <p className="nx-type-micro text-gold">Stored results</p>
           <h1 className="mt-2 font-display text-4xl tracking-tight sm:text-5xl">Documents</h1>
-          <p className="mt-3 max-w-xl text-sm leading-relaxed text-ink/70">
+          <p className="mt-3 max-w-xl text-sm leading-relaxed text-ink-secondary">
             Open any row to review the side-by-side comparator or download Excel, CSV, Word, or JSON.
             Use Forget to soft-delete document content while keeping billing records.
           </p>
@@ -891,14 +918,14 @@ export function ExtractPanel({
   /* -------------------------------- studio view ------------------------------- */
 
   return (
-    <div className="space-y-5">
+    <div className={`nx-studio-board ${step === 1 && !failed ? 'is-drop' : ''}`}>
       <LiveRegion>{liveMessage}</LiveRegion>
 
       {/* Compact doc-type chips — LMS sliding pill */}
       <div role="group" aria-label="Document type preference" className="nx-chip-track flex justify-center">
         <SlidingChipRow
           activeKey={tool}
-          className="flex w-full flex-wrap justify-center gap-1 rounded-2xl border border-line bg-white p-1.5 shadow-soft sm:justify-start"
+          className="flex w-full flex-wrap justify-center gap-1 rounded-2xl border border-line bg-white p-1 shadow-soft sm:justify-start"
           pillClassName="shadow-soft"
         >
           {TOOLS.map((item) => (
@@ -909,10 +936,11 @@ export function ExtractPanel({
               aria-pressed={tool === item.id}
               title={item.line}
               onClick={() => setTool(item.id)}
-              className={`nx-chip whitespace-nowrap px-2.5 py-2 text-xs sm:px-3.5 sm:text-sm ${focusRing} ${
+              className={`nx-chip inline-flex items-center gap-1.5 whitespace-nowrap px-2 py-1.5 text-xs sm:px-3 sm:text-sm ${focusRing} ${
                 tool === item.id ? 'is-active' : ''
               }`}
             >
+              <KpiIcon icon={item.icon} size={28} className="nx-chip-ico" />
               {item.title}
             </button>
           ))}
@@ -931,7 +959,7 @@ export function ExtractPanel({
           if (busy) return
           void onFiles(e.dataTransfer.files, 'upload')
         }}
-        className={`nx-drop-shell nx-dropzone px-3 py-6 text-center sm:px-6 sm:py-9 md:px-8 ${
+        className={`nx-drop-shell nx-dropzone nx-studio-drop px-3 py-3 text-center sm:px-5 sm:py-4 md:px-6 ${
           failed
             ? 'ring-2 ring-[var(--nx-danger)]/25'
             : dragOver
@@ -948,10 +976,15 @@ export function ExtractPanel({
             Step {step} of 3 · {activeTool.title}
           </p>
         )}
-        <h2 className="mt-3 font-display text-2xl font-bold tracking-[-0.02em] text-ink sm:text-3xl md:text-4xl">
+        {step !== 1 || failed ? (
+          <div className="nx-studio-hero-ico" aria-hidden>
+            <KpiIcon icon={failed ? 'eol' : step === 2 ? 'assigned' : 'check'} size={56} />
+          </div>
+        ) : null}
+        <h2 className="mt-1.5 font-display text-xl font-bold tracking-[-0.02em] text-ink sm:text-2xl md:text-3xl">
           {failed ? activeTool.title : step === 1 ? 'Drop your document' : activeTool.title}
         </h2>
-        <p className="mx-auto mt-3 max-w-lg px-1 text-sm leading-relaxed text-ink-secondary">
+        <p className="mx-auto mt-1.5 max-w-lg px-1 text-xs leading-relaxed text-ink-secondary sm:text-sm">
           {failed
             ? (job.error_message ??
               (job.status === 'failed'
@@ -964,7 +997,13 @@ export function ExtractPanel({
                 : 'Review the document beside the fields, then download Excel, CSV, or Word.'}
         </p>
 
-        <ol aria-label="Progress" className="nx-stepper mt-6">
+        {step === 1 && !failed ? (
+          <div className="mt-2.5">
+            <DropCoach dragOver={dragOver} busy={busy} />
+          </div>
+        ) : null}
+
+        <ol aria-label="Progress" className="nx-stepper mt-3">
           {STEP_LABELS.map((label, i) => {
             const idx = i + 1
             const active = !failed && step === idx
@@ -985,14 +1024,20 @@ export function ExtractPanel({
         </ol>
 
         <div
-          className={`mx-auto mt-6 w-full max-w-3xl rounded-xl border-2 border-dashed px-3 py-6 transition-colors duration-250 sm:px-5 sm:py-8 lg:max-w-4xl ${
-            failed
-              ? 'border-red-300 bg-[var(--nx-danger-bg)]/40'
-              : dragOver
-                ? 'border-brand-blue bg-gold-soft'
-                : 'border-line bg-paper'
+          className={`nx-drop-stage mx-auto mt-3 w-full max-w-3xl lg:max-w-4xl ${
+            failed ? 'is-failed' : dragOver ? 'is-hot' : busy ? 'is-busy' : 'is-idle'
           }`}
         >
+          <div className="nx-drop-stage-glow" aria-hidden />
+          <div className="nx-drop-stage-grid" aria-hidden />
+          {!busy && !failed ? (
+            <div className="nx-drop-stage-sparkles" aria-hidden>
+              {Array.from({ length: 8 }).map((_, i) => (
+                <span key={i} style={{ ['--i' as string]: i }} />
+              ))}
+            </div>
+          ) : null}
+
           <input
             ref={inputRef}
             type="file"
@@ -1012,23 +1057,25 @@ export function ExtractPanel({
             onChange={(e) => void onFile(e.target.files?.[0] ?? null, 'camera')}
           />
 
-          <div className="flex flex-wrap items-center justify-center gap-3">
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => (tool === 'scan' ? cameraRef : inputRef).current?.click()}
-              className={btnAccent}
-            >
-              {busy && job?.status !== 'awaiting_selection'
-                ? batchQueue.length > 1
-                  ? 'Queuing files…'
-                  : 'Reading the document…'
-                : failed
-                  ? 'Try another file'
-                  : tool === 'scan'
-                    ? 'Open camera'
-                    : 'Choose files'}
-            </button>
+          <div className="relative z-[1] flex flex-wrap items-center justify-center gap-3">
+            <CoachPulse active={step === 1 && !busy && !failed}>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => (tool === 'scan' ? cameraRef : inputRef).current?.click()}
+                className={btnAccent}
+              >
+                {busy && job?.status !== 'awaiting_selection'
+                  ? batchQueue.length > 1
+                    ? 'Queuing files…'
+                    : 'Reading the document…'
+                  : failed
+                    ? 'Try another file'
+                    : tool === 'scan'
+                      ? 'Open camera'
+                      : 'Choose files'}
+              </button>
+            </CoachPulse>
             {tool !== 'scan' && (
               <button
                 type="button"
@@ -1045,9 +1092,26 @@ export function ExtractPanel({
               </button>
             )}
           </div>
-          <p className="mt-4 text-xs font-medium text-ink-muted">
+          <p className="relative z-[1] mt-2.5 text-xs font-medium text-ink-muted sm:text-xs">
             PDF, PNG, JPG, WEBP, TIFF · drag one or many files onto this sheet
           </p>
+          {step === 1 && !busy && !failed ? (
+            <div className="relative z-[1] mt-2 flex justify-center">
+              <button
+                type="button"
+                className="nx-drop-finger-hit"
+                onClick={() => (tool === 'scan' ? cameraRef : inputRef).current?.click()}
+                aria-label="Choose files to drop"
+              >
+                <FingerPointer
+                  label="Drop files here — or tap Choose files"
+                  placement="above"
+                  className="is-studio"
+                  icon="finger"
+                />
+              </button>
+            </div>
+          ) : null}
         </div>
 
         {batchQueue.length > 1 && (
@@ -1078,39 +1142,36 @@ export function ExtractPanel({
           </p>
         )}
 
-        {quota && (
-          <div className="mt-4">
-            <QuotaNote quota={quota} />
-          </div>
-        )}
-
-        {templates.length > 0 && (
-          <label className="mt-4 inline-flex flex-wrap items-center justify-center gap-2 text-xs text-ink-muted">
-            Optional saved schema
-            <select
-              value={templateId}
-              onChange={(e) => {
-                const id = e.target.value
-                setTemplateId(id)
-                const tmpl = templates.find((t) => t.id === id)
-                if (tmpl?.fields?.length) {
-                  const next: Record<string, boolean> = {}
-                  for (const f of tmpl.fields) next[f.name] = true
-                  setSelected(next)
-                }
-              }}
-              className={`${inputClass} !w-auto !py-1.5 text-xs`}
-            >
-              <option value="">Detect fields for me</option>
-              {templates.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
-                  {isPublished(t) ? ' (published)' : ''}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
+        <div className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
+          {quota ? <QuotaNote quota={quota} /> : null}
+          {templates.length > 0 ? (
+            <label className="inline-flex flex-wrap items-center justify-center gap-2 text-xs text-ink-muted">
+              Optional saved schema
+              <select
+                value={templateId}
+                onChange={(e) => {
+                  const id = e.target.value
+                  setTemplateId(id)
+                  const tmpl = templates.find((t) => t.id === id)
+                  if (tmpl?.fields?.length) {
+                    const next: Record<string, boolean> = {}
+                    for (const f of tmpl.fields) next[f.name] = true
+                    setSelected(next)
+                  }
+                }}
+                className={`${inputClass} !w-auto !py-1.5 text-xs`}
+              >
+                <option value="">Detect fields for me</option>
+                {templates.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                    {isPublished(t) ? ' (published)' : ''}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+        </div>
 
         {job && !failed && (
           <p className="mt-3 text-xs text-ink-muted">
@@ -1187,6 +1248,7 @@ function Library({
       <EmptyState
         title="Could not load documents"
         body={error}
+        icon="eol"
         action={
           <button type="button" onClick={onRetry} className={btnPrimary}>
             Try again
@@ -1211,6 +1273,7 @@ function Library({
             ? 'Your extracted results are saved to your account. Sign in to browse and download them.'
             : 'Extract a document in the studio and it will appear here.'
         }
+        icon="assets"
       />
     )
   }
@@ -1284,6 +1347,7 @@ function Library({
         <EmptyState
           title="No matching documents"
           body="Nothing matches your search or status filter."
+          icon="assets"
           action={
             filtersActive ? (
               <button
@@ -1331,6 +1395,10 @@ function WorkSheet({
   onCancel,
   saving,
   onSave,
+  tadaOpen,
+  showTada,
+  onDismissTada,
+  onOpenDocuments,
 }: {
   job: JobView
   localPreview?: LocalDocPreview | null
@@ -1348,6 +1416,10 @@ function WorkSheet({
   onCancel: () => void
   saving: boolean
   onSave: (corrections: Record<string, string>) => Promise<boolean>
+  tadaOpen: boolean
+  showTada: boolean
+  onDismissTada: () => void
+  onOpenDocuments?: () => void
 }) {
   const [edits, setEdits] = useState<Record<string, string>>({})
   const [activeField, setActiveField] = useState<string | null>(null)
@@ -1412,12 +1484,12 @@ function WorkSheet({
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <StatusBadge status={job.status} tone={statusTone(job.status)} />
             {job.classification?.doc_type && (
-              <span className="rounded-xl border border-line bg-paper px-2 py-0.5 text-[10px] uppercase tracking-wide text-ink-secondary">
+              <span className="rounded-xl border border-line bg-paper px-2 py-0.5 nx-type-micro normal-case tracking-wide text-ink-secondary">
                 {humanize(job.classification.doc_type)}
               </span>
             )}
             {job.extracted && (
-              <span className="rounded-xl border border-brand-mid/25 bg-nx-primary-soft px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-brand-mid">
+              <span className="rounded-xl border border-brand-mid/25 bg-nx-primary-soft px-2 py-0.5 nx-type-micro text-brand-mid">
                 {rows.length} field{rows.length === 1 ? '' : 's'}
               </span>
             )}
@@ -1580,14 +1652,26 @@ function WorkSheet({
               ))}
             </ul>
           )}
-          <button type="button" disabled={busy} onClick={confirmFields} className={btnPrimary}>
-            {busy ? 'Extracting…' : 'Extract selected fields'}
-          </button>
+          <div className="relative inline-flex flex-col items-start gap-2">
+            <CoachPulse active={!busy}>
+              <button type="button" disabled={busy} onClick={confirmFields} className={btnPrimary}>
+                {busy ? 'Extracting…' : 'Extract selected fields'}
+              </button>
+            </CoachPulse>
+            {!busy ? <FingerPointer label="Tap here when your fields look right" placement="below" /> : null}
+          </div>
         </div>
       )}
 
       {job.extracted && ['completed', 'review_required'].includes(job.status) && (
         <div className="space-y-4">
+          {tadaOpen && showTada ? (
+            <TadaBanner
+              onDownloadHint
+              onOpenDocuments={onOpenDocuments}
+              onDismiss={onDismissTada}
+            />
+          ) : null}
           <p className="text-sm text-ink-secondary">
             Click a field to highlight it in the source. Edit a value if Nunexa misread it.
           </p>
@@ -1665,7 +1749,7 @@ function WorkSheet({
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <label
                           htmlFor={inputId}
-                          className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.12em] text-ink-muted"
+                          className="flex items-center gap-2 nx-type-micro text-ink-muted"
                           onClick={(e) => e.stopPropagation()}
                         >
                           <FieldLegendDot index={idx} />
@@ -1674,12 +1758,12 @@ function WorkSheet({
                         <div className="flex items-center gap-1.5">
                           <ConfidenceBadge value={score} />
                           {isDirty && (
-                            <span className="rounded-full bg-[var(--nx-warn-bg)] px-2 py-0.5 text-[10px] font-medium text-[var(--nx-warn)]">
+                            <span className="rounded-full bg-[var(--nx-warn-bg)] px-2 py-0.5 text-xs font-medium text-[var(--nx-warn)]">
                               edited
                             </span>
                           )}
                           {!isDirty && wasCorrected && (
-                            <span className="rounded-full bg-pine-soft px-2 py-0.5 text-[10px] font-medium text-pine">
+                            <span className="rounded-full bg-pine-soft px-2 py-0.5 text-xs font-medium text-pine">
                               corrected
                             </span>
                           )}
@@ -1866,6 +1950,7 @@ function DocumentShelf({
       <EmptyState
         title="Nothing stored yet"
         body="Extract a document in the studio and it will appear here."
+        icon="assets"
       />
     )
   }
@@ -1896,7 +1981,7 @@ function DocumentShelf({
       <div className="mt-2 overflow-x-auto rounded-xl border border-line bg-card shadow-soft">
         <table className="w-full min-w-[36rem] border-collapse text-left text-sm">
           <thead>
-            <tr className="border-b border-line text-[11px] uppercase tracking-[0.14em] text-ink-muted">
+            <tr className="border-b border-line nx-type-micro text-ink-muted">
               <th className="px-4 py-3 font-medium">File</th>
               <th className="px-4 py-3 font-medium">Status</th>
               <th className="px-4 py-3 font-medium">Pages</th>
@@ -1929,7 +2014,7 @@ function DocumentShelf({
                     type="button"
                     onClick={() => onOpen(item)}
                     aria-current={activeId === item.id ? 'true' : undefined}
-                    className={`${btnGhost} !px-2 !py-1 text-xs text-gold`}
+                    className={`${btnGhost} nx-btn-sm text-brand-teal`}
                   >
                     Open
                   </button>
@@ -1937,7 +2022,7 @@ function DocumentShelf({
                     <button
                       type="button"
                       onClick={() => setForgetTarget(item)}
-                      className={`${btnGhost} !px-2 !py-1 text-xs text-[var(--nx-danger)]`}
+                      className={`${btnGhost} nx-btn-sm text-[var(--nx-danger)]`}
                     >
                       Forget
                     </button>
@@ -1980,7 +2065,7 @@ function DocumentShelf({
                   </span>
                 </span>
               </span>
-              <span className="shrink-0 text-xs uppercase tracking-[0.16em] text-gold">Open</span>
+              <span className="shrink-0 nx-type-micro text-gold">Open</span>
             </button>
             {onForget && (
               <button
@@ -2029,7 +2114,7 @@ function ConfidenceBadge({ value }: { value: unknown }) {
   const low = ratio < 0.7
   return (
     <span
-      className={`ml-2 inline-block rounded-xl px-2 py-0.5 text-[10px] font-medium ${
+      className={`ml-2 inline-block rounded-xl px-2 py-0.5 text-xs font-medium ${
         low ? 'bg-coral-soft text-brand-orange' : 'bg-gold-soft text-brand-blue'
       }`}
       title={low ? 'Low confidence — worth checking' : 'Confidence'}

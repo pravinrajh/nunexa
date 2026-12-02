@@ -92,18 +92,18 @@ export default function AdminOverviewPage() {
           Cross-tenant operations metrics. No document payloads are shown here.
         </p>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <KpiStat label="Users" value={String(data.users_total)} tone="blue" />
-        <KpiStat label="Organisations" value={String(data.organizations_total)} tone="cyan" />
-        <KpiStat label="Jobs total" value={String(data.jobs_total)} tone="blue" />
-        <KpiStat label="Completed" value={String(data.jobs_completed)} tone="green" />
-        <KpiStat label="Failed / canceled" value={String(data.jobs_failed)} tone="orange" />
-        <KpiStat label="Awaiting review" value={String(data.jobs_awaiting_review)} tone="orange" />
-        <KpiStat label="Active API keys" value={String(data.api_keys_active)} tone="cyan" />
-        <KpiStat label="Webhooks active" value={String(data.webhooks_active)} tone="blue" />
-        <KpiStat label="Deliveries pending" value={String(data.webhook_deliveries_pending)} tone="orange" />
-        <KpiStat label="Deliveries dead" value={String(data.webhook_deliveries_dead)} tone="orange" />
-        <KpiStat label="Subscriptions (active-ish)" value={String(data.subscriptions_active_ish)} tone="green" />
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+        <KpiStat label="Users" value={String(data.users_total)} tone="teal" icon="users" linked />
+        <KpiStat label="Organisations" value={String(data.organizations_total)} tone="cyan" icon="building" linked />
+        <KpiStat label="Jobs total" value={String(data.jobs_total)} tone="blue" icon="assets" linked />
+        <KpiStat label="Completed" value={String(data.jobs_completed)} tone="green" icon="check" linked />
+        <KpiStat label="Failed / canceled" value={String(data.jobs_failed)} tone="red" icon="eol" linked />
+        <KpiStat label="Awaiting review" value={String(data.jobs_awaiting_review)} tone="orange" icon="clock" linked />
+        <KpiStat label="Active API keys" value={String(data.api_keys_active)} tone="cyan" icon="key" linked />
+        <KpiStat label="Webhooks active" value={String(data.webhooks_active)} tone="blue" icon="webhook" linked />
+        <KpiStat label="Deliveries pending" value={String(data.webhook_deliveries_pending)} tone="amber" icon="clock" linked />
+        <KpiStat label="Deliveries dead" value={String(data.webhook_deliveries_dead)} tone="rose" icon="warning" linked />
+        <KpiStat label="Subscriptions (active-ish)" value={String(data.subscriptions_active_ish)} tone="green" icon="assigned" linked />
       </div>
       {data.note && <p className="text-xs text-ink-muted">{data.note}</p>}
       <section className="rounded-2xl border border-line bg-white p-5">

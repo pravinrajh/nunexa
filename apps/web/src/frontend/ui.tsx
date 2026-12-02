@@ -8,16 +8,28 @@ import {
   useState,
   type ReactNode,
 } from 'react'
+import { KpiIcon, KpiWatermark, type KpiIconKey } from './kpi-icons'
 
 /** Shared focus-visible ring for interactive controls (WCAG-friendly). */
 export const focusRing =
   'outline-none focus-visible:ring-2 focus-visible:ring-brand-blue/40 focus-visible:ring-offset-2 focus-visible:ring-offset-paper'
 
+/** Default (md) buttons — blue→teal gradient for primary/accent. */
 export const btnPrimary = `nx-btn nx-btn-primary`
 export const btnAccent = `nx-btn nx-btn-accent`
 export const btnSecondary = `nx-btn nx-btn-secondary`
 export const btnDanger = `nx-btn nx-btn-danger`
 export const btnGhost = `nx-btn nx-btn-ghost`
+
+/** Compact toolbar / header controls */
+export const btnPrimarySm = `nx-btn nx-btn-sm nx-btn-primary`
+export const btnSecondarySm = `nx-btn nx-btn-sm nx-btn-secondary`
+export const btnGhostSm = `nx-btn nx-btn-sm nx-btn-ghost`
+
+/** Hero / empty-state CTAs */
+export const btnPrimaryLg = `nx-btn nx-btn-lg nx-btn-primary`
+export const btnSecondaryLg = `nx-btn nx-btn-lg nx-btn-secondary`
+
 export const inputClass = `nx-input`
 
 export function StatusBadge({
@@ -46,14 +58,19 @@ export function EmptyState({
   title,
   body,
   action,
+  icon = 'assets',
 }: {
   title: string
   body: string
   action?: ReactNode
+  icon?: KpiIconKey
 }) {
   return (
     <div className="rounded-2xl border border-dashed border-line bg-card px-6 py-10 text-center shadow-soft">
-      <h3 className="font-display text-2xl tracking-tight">{title}</h3>
+      <div className="nx-empty-ico mx-auto mb-3" aria-hidden>
+        <KpiIcon icon={icon} size={80} />
+      </div>
+      <h3 className="nx-type-title text-[1.5rem]">{title}</h3>
       <p className="mx-auto mt-2 max-w-md text-sm text-ink-secondary">{body}</p>
       {action ? <div className="mt-5 flex justify-center">{action}</div> : null}
     </div>
@@ -74,7 +91,7 @@ export function SectionCard({
   return (
     <section className={`nx-panel p-6 ${className}`}>
       {eyebrow && <p className="nx-kicker">{eyebrow}</p>}
-      {title && <h2 className="mt-1 text-xl font-bold tracking-tight text-ink sm:text-2xl">{title}</h2>}
+      {title && <h2 className="nx-type-title mt-1 text-ink">{title}</h2>}
       <div className={title || eyebrow ? 'mt-4' : ''}>{children}</div>
     </section>
   )
@@ -97,28 +114,117 @@ export function Skeleton({ className = '' }: { className?: string }) {
   )
 }
 
+export type KpiTone = 'teal' | 'blue' | 'cyan' | 'green' | 'orange' | 'amber' | 'red' | 'rose'
+
+const TONE_ICON: Record<KpiTone, KpiIconKey> = {
+  teal: 'assets',
+  blue: 'laptop',
+  cyan: 'webhook',
+  green: 'check',
+  orange: 'assigned',
+  amber: 'box',
+  red: 'eol',
+  rose: 'warning',
+}
+
+function useCountUp(value: string, enabled: boolean) {
+  const numeric = Number(String(value).replace(/,/g, ''))
+  const isPlainNumber = Number.isFinite(numeric) && /^-?\d[\d,]*$/.test(String(value).trim())
+  const [shown, setShown] = useState(isPlainNumber && enabled ? '0' : value)
+
+  useEffect(() => {
+    if (!isPlainNumber || !enabled) {
+      setShown(value)
+      return
+    }
+    const reduce =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (reduce) {
+      setShown(value)
+      return
+    }
+    const target = numeric
+    const start = performance.now()
+    const duration = 720
+    let frame = 0
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - start) / duration)
+      const eased = 1 - Math.pow(1 - t, 3)
+      setShown(Math.round(target * eased).toLocaleString())
+      if (t < 1) frame = requestAnimationFrame(tick)
+    }
+    frame = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame)
+  }, [value, enabled, isPlainNumber, numeric])
+
+  return shown
+}
+
 export function KpiStat({
   label,
   value,
   hint,
-  tone = 'blue',
+  foot,
+  tone = 'teal',
+  icon,
+  linked = false,
+  onClick,
+  animateValue = true,
 }: {
   label: string
   value: string
   hint?: string
-  tone?: 'blue' | 'green' | 'orange' | 'cyan'
+  foot?: string
+  tone?: KpiTone
+  icon?: KpiIconKey
+  linked?: boolean
+  onClick?: () => void
+  animateValue?: boolean
 }) {
-  const iconMark = { blue: 'IT', green: 'OK', orange: '!', cyan: 'i' }[tone]
-  return (
-    <div className="nx-kpi nx-interactive" data-tone={tone}>
-      <div className="nx-kpi-body">
-        <p className="text-sm font-medium text-ink-secondary">{label}</p>
-        <p className="mt-1 text-3xl font-bold tracking-tight text-ink">{value}</p>
-        {hint ? <p className="mt-2 text-sm font-medium text-ink-muted">{hint}</p> : null}
+  const iconKey = icon || TONE_ICON[tone]
+  const footLabel = foot ?? (linked || onClick ? 'View all' : 'Overview')
+  const display = useCountUp(value, animateValue)
+  const interactive = Boolean(onClick)
+
+  const body = (
+    <>
+      <span className="nx-kpi-glow" aria-hidden />
+      <KpiWatermark icon={iconKey} />
+      <div className="nx-kpi-head">
+        <span className="nx-kpi-badge" aria-hidden>
+          <KpiIcon icon={iconKey} />
+        </span>
+        <span className="nx-kpi-copy">
+          <span className="nx-kpi-label">{label}</span>
+          {hint ? <span className="nx-kpi-hint">{hint}</span> : null}
+        </span>
+        {linked || interactive ? (
+          <span className="nx-kpi-chip" aria-hidden>
+            <KpiIcon icon="arrow" />
+          </span>
+        ) : null}
       </div>
-      <span className="nx-kpi-icon" aria-hidden>
-        {iconMark}
-      </span>
+      <div className="nx-kpi-main">
+        <div>
+          <div className="nx-kpi-num">{display}</div>
+          {footLabel ? <div className="nx-kpi-foot">{footLabel}</div> : null}
+        </div>
+      </div>
+    </>
+  )
+
+  if (interactive) {
+    return (
+      <button type="button" className="nx-kpi nx-kpi-action" data-tone={tone} onClick={onClick}>
+        {body}
+      </button>
+    )
+  }
+
+  return (
+    <div className="nx-kpi" data-tone={tone}>
+      {body}
     </div>
   )
 }
@@ -306,7 +412,7 @@ export function StageTimeline({
           <li
             key={s.key}
             aria-current={current ? 'step' : undefined}
-            className={`rounded-xl border px-2.5 py-1 text-[11px] font-medium uppercase tracking-wide transition-colors duration-300 ${
+            className={`rounded-xl border px-2.5 py-1 nx-type-micro transition-colors duration-300 ${
               failed && current
                 ? 'border-red-300 bg-[var(--nx-danger-bg)] text-[var(--nx-danger)]'
                 : current

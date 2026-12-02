@@ -59,18 +59,24 @@ export default function AdminHealthPage() {
       {error && <p className="text-sm text-[var(--nx-danger)]">{error}</p>}
       {data && (
         <>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <KpiStat label="Database" value={data.database} tone={data.database === 'ok' ? 'green' : 'orange'} />
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <KpiStat
+              label="Database"
+              value={data.database}
+              tone={data.database === 'ok' ? 'green' : 'red'}
+              icon={data.database === 'ok' ? 'check' : 'warning'}
+            />
             <KpiStat
               label="Worker"
               value={data.worker}
               hint={data.worker_detail || undefined}
               tone={data.worker === 'ok' ? 'green' : 'orange'}
+              icon={data.worker === 'ok' ? 'check' : 'clock'}
             />
-            <KpiStat label="Storage provider" value={data.storage_provider} tone="blue" />
-            <KpiStat label="Queued jobs" value={String(data.queue_queued)} tone="cyan" />
-            <KpiStat label="Stale processing" value={String(data.queue_stale_processing)} tone="orange" />
-            <KpiStat label="Webhook pending" value={String(data.webhook_pending)} tone="orange" />
+            <KpiStat label="Storage provider" value={data.storage_provider} tone="blue" icon="box" />
+            <KpiStat label="Queued jobs" value={String(data.queue_queued)} tone="cyan" icon="assets" />
+            <KpiStat label="Stale processing" value={String(data.queue_stale_processing)} tone="amber" icon="clock" />
+            <KpiStat label="Webhook pending" value={String(data.webhook_pending)} tone="orange" icon="webhook" />
           </div>
           <p className="text-xs text-ink-muted">Checked at {new Date(data.checked_at).toLocaleString()}</p>
         </>

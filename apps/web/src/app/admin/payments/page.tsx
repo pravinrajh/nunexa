@@ -79,7 +79,7 @@ export default function AdminPaymentsPage() {
         <div className="overflow-x-auto rounded-2xl border border-line bg-white">
           <table className="w-full min-w-[48rem] text-left text-sm">
             <thead>
-              <tr className="border-b border-line text-[11px] uppercase tracking-wider text-ink-muted">
+              <tr className="border-b border-line nx-type-micro text-ink-muted">
                 <th className="px-4 py-3">Event</th>
                 <th className="px-4 py-3">Status</th>
                 <th className="px-4 py-3">Amount</th>
@@ -100,12 +100,12 @@ export default function AdminPaymentsPage() {
                   <tr key={p.id} className="border-b border-line last:border-0 align-top">
                     <td className="px-4 py-3">
                       <span className="font-medium">{p.event_type}</span>
-                      <span className="mt-0.5 block text-[11px] text-ink-muted">
+                      <span className="mt-0.5 block text-xs text-ink-muted">
                         {p.provider_event_id}
                         {p.razorpay_order_id ? ` · order ${p.razorpay_order_id}` : ''}
                       </span>
                       {p.failure_reason && (
-                        <span className="mt-0.5 block text-[11px] text-[var(--nx-danger)]">
+                        <span className="mt-0.5 block text-xs text-[var(--nx-danger)]">
                           {p.failure_reason}
                         </span>
                       )}
