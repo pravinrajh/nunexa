@@ -152,8 +152,41 @@ def _process_parse(job: dict, request_id: str | None = None) -> None:
         )
         detected = detect_fields(result["preview_markdown"])
         detected = _merge_template_fields(detected, job.get("templateId"))
-        auto_extract = _has_selected_fields(job)
-        if auto_extract:
+        preview = (result.get("preview_markdown") or "").strip()
+        preview_empty = (not preview) or preview.endswith("_(empty)_") or preview == "# Image OCR\n\n_(empty)_"
+
+        # Auto-select detected fields so upload → extract works without a manual confirm click
+        if not _has_selected_fields(job) and detected and not preview_empty:
+            db.update_job(job_id, selectedFieldsJson=json.dumps(detected))
+            job = {**job, "selectedFieldsJson": json.dumps(detected)}
+
+        auto_extract = _has_selected_fields(job) and not preview_empty
+        if preview_empty:
+            db.update_job(
+                job_id,
+                status="failed",
+                stage="ocr_failed",
+                classificationJson=json.dumps(result["classification"]),
+                previewMarkdown=result["preview_markdown"],
+                detectedFieldsJson=json.dumps(detected),
+                pageCount=result["page_count"],
+                billablePages=result["billable_pages"],
+                ocrEngine=result["ocr_engine"],
+                totalProcessingMs=result["total_processing_ms"],
+                errorCode="OCR_EMPTY",
+                errorMessage=(
+                    "Could not read text from this file (OCR returned empty). "
+                    "Try a clearer photo, a digital PDF, or set GEMINI_API_KEY for vision fallback later."
+                ),
+                completedAt=datetime.now(timezone.utc),
+            )
+            log.warning(
+                "job %s OCR empty — marked failed",
+                job_id,
+                extra={"job_id": job_id, "request_id": request_id, "error_category": "ocr"},
+            )
+            notify_job_event(job_id, "extraction.failed", request_id=request_id)
+        elif auto_extract:
             db.update_job(
                 job_id,
                 status="queued_extract",

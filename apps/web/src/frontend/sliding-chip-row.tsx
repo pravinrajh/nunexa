@@ -39,17 +39,25 @@ export function SlidingChipRow({
 
   useLayoutEffect(() => {
     const row = rowRef.current
-    if (!row || activeKey == null || activeKey === '') return undefined
-
-    const btn = row.querySelector(
-      `[data-chip="${CSS.escape(String(activeKey))}"]`,
-    ) as HTMLElement | null
-    if (!btn) {
+    if (!row || activeKey == null || activeKey === '') {
       setBox(null)
       return undefined
     }
 
     const measure = () => {
+      const btn = row.querySelector(
+        `[data-chip="${CSS.escape(String(activeKey))}"]`,
+      ) as HTMLElement | null
+      if (!btn) {
+        setBox(null)
+        return
+      }
+      // Hidden tracks (e.g. md:hidden nav) report 0×0 — skip so we don't pin a dead pill.
+      if (btn.offsetWidth < 1 || btn.offsetHeight < 1) {
+        setBox(null)
+        return
+      }
+
       const rowRect = row.getBoundingClientRect()
       const btnRect = btn.getBoundingClientRect()
       setBox({
@@ -61,25 +69,37 @@ export function SlidingChipRow({
     }
 
     measure()
-    // Remeasure after layout/fonts/images settle (icons change chip width).
+
+    // Only auto-scroll inside intentionally scrollable chip tracks (mobile filters).
+    if (scroll) {
+      const btn = row.querySelector(
+        `[data-chip="${CSS.escape(String(activeKey))}"]`,
+      ) as HTMLElement | null
+      btn?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' })
+    }
+
+    const ro = new ResizeObserver(measure)
+    ro.observe(row)
+    const btn = row.querySelector(
+      `[data-chip="${CSS.escape(String(activeKey))}"]`,
+    ) as HTMLElement | null
+    if (btn) {
+      ro.observe(btn)
+      const imgs = Array.from(btn.querySelectorAll('img'))
+      imgs.forEach((img) => {
+        if (!img.complete) img.addEventListener('load', measure, { once: true })
+      })
+    }
+
+    // Re-measure after fonts/layout/icons settle without depending on `children`
+    // identity (that re-ran the effect every parent render and killed the glide).
     const raf1 = window.requestAnimationFrame(() => {
       measure()
       window.requestAnimationFrame(measure)
     })
     const t = window.setTimeout(measure, 120)
     const t2 = window.setTimeout(measure, 400)
-
-    btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' })
-
-    const ro = new ResizeObserver(measure)
-    ro.observe(row)
-    ro.observe(btn)
     window.addEventListener('resize', measure)
-
-    const imgs = Array.from(btn.querySelectorAll('img'))
-    imgs.forEach((img) => {
-      if (!img.complete) img.addEventListener('load', measure, { once: true })
-    })
 
     return () => {
       window.cancelAnimationFrame(raf1)
@@ -88,7 +108,7 @@ export function SlidingChipRow({
       ro.disconnect()
       window.removeEventListener('resize', measure)
     }
-  }, [activeKey, children])
+  }, [activeKey, scroll])
 
   const track = (
     <div
@@ -99,7 +119,7 @@ export function SlidingChipRow({
       {box ? (
         <span
           aria-hidden
-          className={`nx-slide-pill pointer-events-none absolute z-0 transition-[left,top,width,height] duration-[575ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${pillClassName}`}
+          className={`nx-slide-pill pointer-events-none absolute z-0 ${pillClassName}`}
           style={{ left: box.left, top: box.top, width: box.width, height: box.height }}
         />
       ) : null}
