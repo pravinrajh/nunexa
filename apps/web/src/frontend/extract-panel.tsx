@@ -33,6 +33,8 @@ import {
   TadaBanner,
   useCoach,
 } from './coach'
+import { ShotDropCourt, type ShotDropHandle } from './shot-drop'
+import { CameraCapture } from './camera-capture'
 import { KpiIcon, type KpiIconKey } from './kpi-icons'
 import {
   buildHighlightTerms,
@@ -317,6 +319,9 @@ export function ExtractPanel({
   const inputRef = useRef<HTMLInputElement>(null)
   const cameraRef = useRef<HTMLInputElement>(null)
   const activeJobRef = useRef<string | null>(null)
+  const sheetRef = useRef<HTMLDivElement>(null)
+  const shotRef = useRef<ShotDropHandle>(null)
+  const [cameraOpen, setCameraOpen] = useState(false)
 
   const [tool, setTool] = useState<ToolId>('gst')
   const [dragOver, setDragOver] = useState(false)
@@ -822,7 +827,14 @@ export function ExtractPanel({
 
   const activeTool = TOOLS.find((t) => t.id === tool) ?? TOOLS[0]
   const failed = !!job && FAILED_STATES.has(job.status)
+  const reading =
+    !!job && ['queued', 'processing', 'classifying', 'parsing'].includes(job.status)
+  const extracting = !!job && ['queued_extract', 'extracting'].includes(job.status)
+  const selecting = !!job && job.status === 'awaiting_selection'
   const step = !job ? 1 : job.extracted ? 3 : 2
+  const coachPhase = extracting ? 'extracting' : reading || (busy && !selecting) ? 'reading' : 'idle'
+  const showProcessCoach =
+    reading || extracting || (busy && !selecting && !job?.extracted)
 
   useEffect(() => {
     if (job?.extracted && ['completed', 'review_required'].includes(job.status)) {
@@ -831,6 +843,15 @@ export function ExtractPanel({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- celebrate once per completed extract
   }, [job?.id, job?.extracted, job?.status])
+
+  useEffect(() => {
+    if (!job) return
+    if (!(selecting || extracting || job.extracted || reading)) return
+    const id = window.requestAnimationFrame(() => {
+      sheetRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    })
+    return () => window.cancelAnimationFrame(id)
+  }, [job?.id, job?.status, job?.extracted, selecting, extracting, reading])
 
   const liveMessage = error
     ? `Error: ${error}`
@@ -841,32 +862,34 @@ export function ExtractPanel({
         : (notice ?? '')
 
   const sheet = job ? (
-    <WorkSheet
-      key={job.id}
-      job={job}
-      localPreview={localPreview}
-      selected={selected}
-      setSelected={setSelected}
-      customInput={customInput}
-      setCustomInput={setCustomInput}
-      customList={customList}
-      addCustom={addCustom}
-      removeCustom={removeCustom}
-      confirmFields={confirmFields}
-      busy={busy}
-      cancelling={cancelling}
-      onCancel={cancelJob}
-      saving={saving}
-      onSave={saveCorrections}
-      retryJob={retryJob}
-      tadaOpen={tadaOpen}
-      onDismissTada={() => {
-        setTadaOpen(false)
-        coach.dismiss(`tada-${job.id}`)
-      }}
-      showTada={!coach.isDismissed(`tada-${job.id}`)}
-      onOpenDocuments={onOpenDocuments}
-    />
+    <div ref={sheetRef} className="nx-work-sheet-anchor scroll-mt-24">
+      <WorkSheet
+        key={job.id}
+        job={job}
+        localPreview={localPreview}
+        selected={selected}
+        setSelected={setSelected}
+        customInput={customInput}
+        setCustomInput={setCustomInput}
+        customList={customList}
+        addCustom={addCustom}
+        removeCustom={removeCustom}
+        confirmFields={confirmFields}
+        busy={busy}
+        cancelling={cancelling}
+        onCancel={cancelJob}
+        saving={saving}
+        onSave={saveCorrections}
+        retryJob={retryJob}
+        tadaOpen={tadaOpen}
+        onDismissTada={() => {
+          setTadaOpen(false)
+          coach.dismiss(`tada-${job.id}`)
+        }}
+        showTada={!coach.isDismissed(`tada-${job.id}`)}
+        onOpenDocuments={onOpenDocuments}
+      />
+    </div>
   ) : null
 
   /* ------------------------------- library view ------------------------------- */
@@ -918,7 +941,11 @@ export function ExtractPanel({
   /* -------------------------------- studio view ------------------------------- */
 
   return (
-    <div className={`nx-studio-board ${step === 1 && !failed ? 'is-drop' : ''}`}>
+    <div
+      className={`nx-studio-board ${
+        step === 1 && !failed && !reading && !extracting ? 'is-drop' : ''
+      } ${reading || extracting ? 'is-processing' : ''}`}
+    >
       <LiveRegion>{liveMessage}</LiveRegion>
 
       {/* Compact doc-type chips — LMS sliding pill */}
@@ -957,6 +984,10 @@ export function ExtractPanel({
           e.preventDefault()
           setDragOver(false)
           if (busy) return
+          if (step === 1 && !failed && shotRef.current) {
+            shotRef.current.shoot(e.dataTransfer.files)
+            return
+          }
           void onFiles(e.dataTransfer.files, 'upload')
         }}
         className={`nx-drop-shell nx-dropzone nx-studio-drop px-3 py-3 text-center sm:px-5 sm:py-4 md:px-6 ${
@@ -974,15 +1005,29 @@ export function ExtractPanel({
         ) : (
           <p className="nx-kicker justify-center">
             Step {step} of 3 · {activeTool.title}
+            {reading ? ' · Reading' : extracting ? ' · Extracting' : selecting ? ' · Choose fields' : ''}
           </p>
         )}
-        {step !== 1 || failed ? (
+        {step !== 1 || failed || reading || extracting ? (
           <div className="nx-studio-hero-ico" aria-hidden>
-            <KpiIcon icon={failed ? 'eol' : step === 2 ? 'assigned' : 'check'} size={56} />
+            <KpiIcon
+              icon={failed ? 'eol' : reading || extracting ? 'clock' : step === 2 ? 'assigned' : 'check'}
+              size={56}
+            />
           </div>
         ) : null}
         <h2 className="mt-1.5 font-display text-xl font-bold tracking-[-0.02em] text-ink sm:text-2xl md:text-3xl">
-          {failed ? activeTool.title : step === 1 ? 'Drop your document' : activeTool.title}
+          {failed
+            ? activeTool.title
+            : reading
+              ? 'Reading your document…'
+              : extracting
+                ? 'Extracting your fields…'
+                : step === 1
+                  ? 'Upload files'
+                  : selecting
+                    ? 'Pick what to keep'
+                    : activeTool.title}
         </h2>
         <p className="mx-auto mt-1.5 max-w-lg px-1 text-xs leading-relaxed text-ink-secondary sm:text-sm">
           {failed
@@ -990,16 +1035,20 @@ export function ExtractPanel({
               (job.status === 'failed'
                 ? 'Something went wrong while reading this document. Try again with another file.'
                 : 'This job was canceled. Nothing was extracted.'))
-            : step === 1
-              ? `${activeTool.line}. Drop one or many files — Nunexa queues each as its own job.`
-              : step === 2
-                ? 'Tick the fields you want. Add a name if something is missing.'
-                : 'Review the document beside the fields, then download Excel, CSV, or Word.'}
+            : reading
+              ? 'Nunexa is classifying and parsing the file. Field choices appear when this finishes.'
+              : extracting
+                ? 'Pulling values for the fields you selected. Hang tight — results are next.'
+                : step === 1
+                  ? `${activeTool.line}. Load a file, pull back like a slingshot, and release through the hoop.`
+                  : selecting
+                    ? 'Tick the fields you want. Add a name if something is missing.'
+                    : 'Review the document beside the fields, then download Excel, CSV, or Word.'}
         </p>
 
-        {step === 1 && !failed ? (
+        {showProcessCoach ? (
           <div className="mt-2.5">
-            <DropCoach dragOver={dragOver} busy={busy} />
+            <DropCoach dragOver={dragOver} busy={busy || reading || extracting} phase={coachPhase} />
           </div>
         ) : null}
 
@@ -1025,12 +1074,33 @@ export function ExtractPanel({
 
         <div
           className={`nx-drop-stage mx-auto mt-3 w-full max-w-3xl lg:max-w-4xl ${
-            failed ? 'is-failed' : dragOver ? 'is-hot' : busy ? 'is-busy' : 'is-idle'
+            failed
+              ? 'is-failed'
+              : dragOver
+                ? 'is-hot'
+                : reading || extracting || busy
+                  ? 'is-busy'
+                  : 'is-idle'
           }`}
         >
           <div className="nx-drop-stage-glow" aria-hidden />
           <div className="nx-drop-stage-grid" aria-hidden />
-          {!busy && !failed ? (
+          {(reading || extracting) && (
+            <div className="nx-process-panel" aria-live="polite">
+              <div className="nx-process-scan" aria-hidden />
+              <p className="nx-process-title">
+                {extracting ? 'Extracting selected fields' : 'Parsing document'}
+              </p>
+              <p className="nx-process-sub">
+                {humanize(job?.status ?? 'processing')}
+                {job?.stage ? ` · ${humanize(job.stage)}` : ''}
+              </p>
+              <div className="nx-progress-track" aria-hidden>
+                <span />
+              </div>
+            </div>
+          )}
+          {!busy && !failed && !reading && !extracting ? (
             <div className="nx-drop-stage-sparkles" aria-hidden>
               {Array.from({ length: 8 }).map((_, i) => (
                 <span key={i} style={{ ['--i' as string]: i }} />
@@ -1045,7 +1115,14 @@ export function ExtractPanel({
             accept="application/pdf,image/png,image/jpeg,image/webp,image/tiff"
             className="hidden"
             tabIndex={-1}
-            onChange={(e) => void onFiles(e.target.files, 'upload')}
+            onChange={(e) => {
+              const files = e.target.files
+              if (step === 1 && !failed && shotRef.current && files?.length) {
+                shotRef.current.shoot(files)
+                return
+              }
+              void onFiles(files, 'upload')
+            }}
           />
           <input
             ref={cameraRef}
@@ -1054,65 +1131,89 @@ export function ExtractPanel({
             capture="environment"
             className="hidden"
             tabIndex={-1}
-            onChange={(e) => void onFile(e.target.files?.[0] ?? null, 'camera')}
+            onChange={(e) => {
+              const file = e.target.files?.[0] ?? null
+              if (step === 1 && !failed && shotRef.current && file) {
+                shotRef.current.shoot([file])
+                return
+              }
+              void onFile(file, 'camera')
+            }}
           />
 
-          <div className="relative z-[1] flex flex-wrap items-center justify-center gap-3">
-            <CoachPulse active={step === 1 && !busy && !failed}>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => (tool === 'scan' ? cameraRef : inputRef).current?.click()}
-                className={btnAccent}
-              >
-                {busy && job?.status !== 'awaiting_selection'
-                  ? batchQueue.length > 1
-                    ? 'Queuing files…'
-                    : 'Reading the document…'
-                  : failed
-                    ? 'Try another file'
-                    : tool === 'scan'
-                      ? 'Open camera'
-                      : 'Choose files'}
-              </button>
-            </CoachPulse>
-            {tool !== 'scan' && (
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => cameraRef.current?.click()}
-                className={btnSecondary}
-              >
-                Use camera
-              </button>
-            )}
-            {failed && (
-              <button type="button" onClick={resetWork} className={btnSecondary}>
-                Start over
-              </button>
-            )}
-          </div>
-          <p className="relative z-[1] mt-2.5 text-xs font-medium text-ink-muted sm:text-xs">
-            PDF, PNG, JPG, WEBP, TIFF · drag one or many files onto this sheet
-          </p>
-          {step === 1 && !busy && !failed ? (
-            <div className="relative z-[1] mt-2 flex justify-center">
-              <button
-                type="button"
-                className="nx-drop-finger-hit"
-                onClick={() => (tool === 'scan' ? cameraRef : inputRef).current?.click()}
-                aria-label="Choose files to drop"
-              >
-                <FingerPointer
-                  label="Drop files here — or tap Choose files"
-                  placement="above"
-                  className="is-studio"
-                  icon="finger"
-                />
-              </button>
-            </div>
+          {step === 1 && !failed && !reading && !extracting ? (
+            <ShotDropCourt
+              ref={shotRef}
+              active
+              hot={dragOver}
+              busy={busy}
+              uploadedCount={history.length}
+              onFiles={(files) => void onFiles(files, tool === 'scan' ? 'camera' : 'upload')}
+              onPickFiles={() => {
+                if (tool === 'scan') setCameraOpen(true)
+                else inputRef.current?.click()
+              }}
+              onPickCamera={() => setCameraOpen(true)}
+              showCamera
+            />
+          ) : !(reading || extracting) ? (
+            <>
+              <div className="relative z-[1] flex flex-wrap items-center justify-center gap-3">
+                <CoachPulse active={!busy && !failed}>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      if (tool === 'scan') setCameraOpen(true)
+                      else inputRef.current?.click()
+                    }}
+                    className={btnAccent}
+                  >
+                    {busy && job?.status !== 'awaiting_selection'
+                      ? batchQueue.length > 1
+                        ? 'Queuing files…'
+                        : 'Reading the document…'
+                      : failed
+                        ? 'Try another file'
+                        : tool === 'scan'
+                          ? 'Open camera'
+                          : 'Choose files'}
+                  </button>
+                </CoachPulse>
+                {tool !== 'scan' && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => setCameraOpen(true)}
+                    className={btnSecondary}
+                  >
+                    Use camera
+                  </button>
+                )}
+                {failed && (
+                  <button type="button" onClick={resetWork} className={btnSecondary}>
+                    Start over
+                  </button>
+                )}
+              </div>
+              <p className="relative z-[1] mt-2.5 text-xs font-medium text-ink-muted sm:text-xs">
+                PDF, PNG, JPG, WEBP, TIFF · drag one or many files onto this sheet
+              </p>
+            </>
           ) : null}
         </div>
+
+        <CameraCapture
+          open={cameraOpen}
+          onClose={() => setCameraOpen(false)}
+          onCapture={(file) => {
+            if (step === 1 && !failed && shotRef.current) {
+              shotRef.current.arm([file])
+              return
+            }
+            void onFile(file, 'camera')
+          }}
+        />
 
         {batchQueue.length > 1 && (
           <ul
@@ -1901,9 +2002,21 @@ function WorkSheet({
       )}
 
       {!job.extracted && job.status !== 'awaiting_selection' && !failed && ACTIVE.has(job.status) && (
-        <p className="rounded-2xl border border-dashed border-line bg-paper px-4 py-6 text-center text-sm text-ink-secondary">
-          Reading the document on the left. Fields will appear here when ready.
-        </p>
+        <div className="nx-process-panel is-side" role="status">
+          <div className="nx-process-scan" aria-hidden />
+          <p className="nx-process-title">
+            {['queued_extract', 'extracting'].includes(job.status)
+              ? 'Extracting selected fields…'
+              : 'Reading the document…'}
+          </p>
+          <p className="nx-process-sub">
+            {humanize(job.status)}
+            {job.stage ? ` · ${humanize(job.stage)}` : ''}
+          </p>
+          <div className="nx-progress-track" aria-hidden>
+            <span />
+          </div>
+        </div>
       )}
     </SectionCard>
   )

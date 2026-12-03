@@ -809,7 +809,8 @@ p, li, label, input, select, textarea, button, a, span, td, th {
     to { transform: rotate(360deg); }
   }
 
-  .nx-atmosphere > :not(.nx-scene) {
+  /* Lift page chrome above the fixed scene — exclude overlays so fixed/modals stay viewport-bound */
+  .nx-atmosphere > :not(.nx-scene):not(.nx-overlay) {
     position: relative;
     z-index: 1;
   }
@@ -2061,6 +2062,93 @@ p, li, label, input, select, textarea, button, a, span, td, th {
 
 .nx-drop-stage.is-busy {
   border-color: color-mix(in srgb, #f2761c 40%, var(--nx-border));
+  min-height: 11rem;
+}
+
+.nx-process-panel {
+  position: relative;
+  z-index: 1;
+  margin: 0 auto 0.85rem;
+  width: min(100%, 28rem);
+  padding: 1rem 1.1rem 1.05rem;
+  border-radius: 1rem;
+  border: 1px solid color-mix(in srgb, #f2761c 28%, var(--nx-border));
+  background:
+    linear-gradient(180deg, color-mix(in srgb, #fff4e6 70%, #fff), #fff),
+    #fff;
+  box-shadow: 0 16px 36px -24px rgba(242, 118, 28, 0.45);
+  overflow: hidden;
+}
+
+.nx-process-panel.is-side {
+  width: 100%;
+  margin: 0;
+}
+
+.nx-process-scan {
+  position: absolute;
+  left: -10%;
+  right: -10%;
+  height: 42%;
+  top: -20%;
+  background: linear-gradient(
+    180deg,
+    transparent,
+    color-mix(in srgb, #f2761c 18%, transparent),
+    transparent
+  );
+  animation: nx-process-scan 2.2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.nx-process-title {
+  position: relative;
+  font-family: var(--font-display), Fraunces, Georgia, serif;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--nx-ink);
+}
+
+.nx-process-sub {
+  position: relative;
+  margin-top: 0.25rem;
+  font-size: 0.75rem;
+  color: var(--nx-ink-muted);
+}
+
+.nx-process-panel .nx-progress-track {
+  position: relative;
+  margin-top: 0.85rem;
+}
+
+.nx-process-orb {
+  position: absolute;
+  left: 50%;
+  top: -0.35rem;
+  width: 4.5rem;
+  height: 4.5rem;
+  margin-left: -2.25rem;
+  border-radius: 999px;
+  background: radial-gradient(circle at 35% 30%, #fff7ed, transparent 62%),
+    radial-gradient(circle at 70% 70%, rgba(242, 118, 28, 0.35), transparent 55%);
+  animation: nx-process-orb 1.8s ease-in-out infinite;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.nx-studio-board.is-processing .nx-studio-drop {
+  flex: 0 0 auto;
+}
+
+@keyframes nx-process-scan {
+  0% { transform: translateY(0); opacity: 0.35; }
+  50% { transform: translateY(160%); opacity: 0.9; }
+  100% { transform: translateY(280%); opacity: 0.2; }
+}
+
+@keyframes nx-process-orb {
+  0%, 100% { transform: scale(0.92); opacity: 0.55; }
+  50% { transform: scale(1.08); opacity: 1; }
 }
 
 .nx-drop-stage.is-failed {
@@ -2077,6 +2165,424 @@ p, li, label, input, select, textarea, button, a, span, td, th {
   0%, 100% { opacity: 0; transform: translateY(0) scale(0.6); }
   35% { opacity: 0.85; transform: translateY(-10px) scale(1); }
   70% { opacity: 0.15; transform: translateY(-18px) scale(0.8); }
+}
+
+/* —— Playful “take the shot” drop court —— */
+.nx-shot {
+  position: relative;
+  z-index: 1;
+  min-height: 21rem;
+  padding: 0.35rem 0.2rem 3.6rem;
+  text-align: center;
+  touch-action: none;
+}
+
+.nx-shot-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.85rem;
+  padding: 0 0.15rem;
+}
+
+.nx-shot-title {
+  font-family: var(--font-sans), Outfit, system-ui, sans-serif;
+  font-size: 1.15rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: var(--nx-ink);
+  line-height: 1.15;
+}
+
+.nx-shot-sub {
+  margin-top: 0.2rem;
+  font-size: 0.8125rem;
+  color: var(--nx-ink-muted);
+}
+
+.nx-shot-count {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.85rem;
+  padding: 0.2rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid var(--nx-border);
+  background: #fff;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--nx-ink-secondary);
+  box-shadow: var(--nx-shadow-soft);
+}
+
+.nx-shot-board {
+  position: relative;
+  width: min(100%, 28rem);
+  margin: 0 auto;
+  padding-bottom: 4.85rem;
+}
+
+.nx-shot-board-inner {
+  position: relative;
+  z-index: 2;
+  border-radius: 1.15rem;
+  border: 2px dashed color-mix(in srgb, var(--nx-ink-muted) 35%, var(--nx-border));
+  background: #fff;
+  padding: 1.35rem 1rem 1.55rem;
+  box-shadow: 0 14px 34px -24px rgba(22, 28, 36, 0.35);
+  transition:
+    border-color 0.25s ease,
+    transform 0.3s var(--nx-ease-jelly),
+    box-shadow 0.3s ease;
+}
+
+.nx-shot.is-hot .nx-shot-board-inner {
+  border-style: solid;
+  border-color: var(--nx-brand-blue);
+  transform: translateY(-2px) scale(1.015);
+  box-shadow:
+    0 0 0 4px color-mix(in srgb, var(--nx-brand-blue) 12%, transparent),
+    0 18px 40px -22px rgba(47, 111, 206, 0.4);
+}
+
+.nx-shot-upload-ico {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin: 0 auto 0.55rem;
+  border-radius: 0.9rem;
+  color: var(--nx-brand-blue);
+  background: color-mix(in srgb, var(--nx-sky-soft) 70%, #fff);
+  border: 1px solid color-mix(in srgb, var(--nx-brand-blue) 16%, #fff);
+}
+
+.nx-shot-board-copy {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--nx-ink-secondary);
+}
+
+.nx-shot-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.45rem;
+  margin-top: 0.85rem;
+}
+
+.nx-shot-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.35rem;
+  padding: 0 0.95rem;
+  border: 0;
+  border-radius: var(--nx-radius-control);
+  background: var(--nx-primary-grad);
+  color: #fff;
+  font-family: var(--font-sans), Outfit, system-ui, sans-serif;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: var(--nx-shadow-rgb);
+  transition: transform 0.2s ease, filter 0.2s ease;
+}
+
+.nx-shot-btn:hover:not(:disabled) {
+  filter: brightness(1.05);
+  transform: translateY(-1px);
+}
+
+.nx-shot-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.nx-shot-btn.is-ghost {
+  background: #fff;
+  color: var(--nx-ink-secondary);
+  border: 1px solid var(--nx-border);
+  box-shadow: none;
+}
+
+.nx-shot-hoop {
+  position: absolute;
+  left: 50%;
+  bottom: -1.35rem;
+  z-index: 3;
+  width: 9.5rem;
+  height: 7.1rem;
+  margin-left: -4.75rem;
+  pointer-events: none;
+  filter: drop-shadow(0 10px 14px rgba(22, 28, 36, 0.18));
+  transform-origin: 50% 58%;
+  transition: transform 0.25s var(--nx-ease-jelly);
+}
+
+.nx-shot-hoop-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.nx-shot-hoop.is-aim {
+  transform: scale(1.06);
+  filter: drop-shadow(0 10px 14px rgba(22, 28, 36, 0.18)) drop-shadow(0 0 10px rgba(242, 118, 28, 0.35));
+}
+
+.nx-shot-net-mesh {
+  transform-origin: 100px 100px;
+}
+
+.nx-shot-hoop.is-swish .nx-shot-net-mesh {
+  animation: nx-shot-net 0.7s var(--nx-ease-jelly);
+}
+
+.nx-shot-hoop.is-swish {
+  animation: nx-shot-rim 0.55s var(--nx-ease-jelly);
+}
+
+.nx-shot-hint {
+  margin-top: 0.65rem;
+  font-size: 0.72rem;
+  line-height: 1.35;
+  color: var(--nx-ink-muted);
+}
+
+.nx-shot.is-armed .nx-shot-hint {
+  color: var(--nx-brand-teal);
+  font-weight: 600;
+}
+
+.nx-shot.is-miss .nx-shot-board-inner {
+  animation: nx-shot-shake 0.45s ease;
+}
+
+.nx-shot-peg {
+  position: absolute;
+  z-index: 3;
+  width: 0.7rem;
+  height: 0.7rem;
+  margin: -0.35rem 0 0 -0.35rem;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #3a4553, #1b222c);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+  pointer-events: none;
+}
+
+.nx-shot-bands {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 4;
+  overflow: visible;
+}
+
+.nx-shot-band {
+  stroke: #c45a2d;
+  stroke-width: 3.2;
+  stroke-linecap: round;
+  filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.15));
+}
+
+.nx-shot-power {
+  position: absolute;
+  left: 50%;
+  bottom: 0.35rem;
+  z-index: 6;
+  width: min(11rem, 55%);
+  height: 0.35rem;
+  margin-left: calc(min(11rem, 55%) / -2);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--nx-border) 80%, #fff);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.nx-shot-power > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #f2761c, #e5304a);
+  transition: width 0.05s linear;
+}
+
+.nx-shot-doc {
+  position: absolute;
+  z-index: 7;
+  width: 3.25rem;
+  height: 4rem;
+  margin: 0;
+  padding: 0;
+  border-radius: 0.55rem;
+  background: linear-gradient(180deg, #fff 0%, #f3f6f9 100%);
+  border: 1.5px solid #d7dee6;
+  box-shadow: 0 10px 22px -12px rgba(22, 28, 36, 0.45);
+  transform: translate(-50%, -50%) rotate(-8deg);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.nx-shot-doc:disabled {
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+.nx-shot-doc:focus-visible {
+  outline: 2px solid var(--nx-brand-blue);
+  outline-offset: 3px;
+}
+
+.nx-shot-doc.is-pulling {
+  cursor: grabbing;
+  transform: translate(-50%, -50%) rotate(-14deg) scale(1.04);
+  box-shadow: 0 16px 28px -12px rgba(22, 28, 36, 0.5);
+  z-index: 8;
+}
+
+.nx-shot-doc.is-flight {
+  pointer-events: none;
+  cursor: default;
+  transition: none;
+}
+
+.nx-shot-doc.is-demo:not(.is-pulling):not(.is-flight) {
+  animation: nx-shot-bob 2.6s ease-in-out infinite;
+}
+
+.nx-shot-doc.is-armed:not(.is-pulling):not(.is-flight) {
+  border-color: color-mix(in srgb, var(--nx-brand-teal) 45%, #d7dee6);
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--nx-brand-teal) 16%, transparent),
+    0 10px 22px -12px rgba(22, 28, 36, 0.45);
+}
+
+.nx-shot-doc::before {
+  content: '';
+  position: absolute;
+  inset: 0.55rem 0.45rem auto;
+  height: 0.2rem;
+  border-radius: 2px;
+  background: #d7dee6;
+  box-shadow: 0 0.45rem 0 #d7dee6, 0 0.9rem 0 #d7dee6;
+  pointer-events: none;
+}
+
+.nx-shot-doc-badge {
+  position: absolute;
+  left: 50%;
+  bottom: 0.35rem;
+  transform: translateX(-50%);
+  min-width: 1.85rem;
+  padding: 0.12rem 0.3rem;
+  border-radius: 0.3rem;
+  background: #e5304a;
+  color: #fff;
+  font-size: 0.55rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  pointer-events: none;
+}
+
+.nx-shot-hand {
+  position: absolute;
+  right: -0.55rem;
+  bottom: -0.35rem;
+  width: 1.55rem;
+  height: 1.55rem;
+  border-radius: 999px;
+  background: radial-gradient(circle at 35% 30%, #2a3140, #12161e 70%);
+  box-shadow: 0 6px 12px -6px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+
+.nx-shot-hand::after {
+  content: '';
+  position: absolute;
+  left: 0.35rem;
+  top: 0.45rem;
+  width: 0.85rem;
+  height: 0.55rem;
+  border-radius: 0.35rem;
+  background: #1b212c;
+  box-shadow: 0.15rem -0.2rem 0 #1b212c;
+}
+
+.nx-shot-trail {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 5;
+  overflow: visible;
+}
+
+.nx-shot-trail-dot {
+  fill: #e5304a;
+}
+
+.nx-drop-stage:has(.nx-shot) {
+  overflow: visible;
+  padding-bottom: 1.35rem;
+  background:
+    radial-gradient(90% 70% at 50% 0%, #f8fafc, transparent 60%),
+    linear-gradient(180deg, #f4f7fa 0%, #eef2f6 100%);
+}
+
+.nx-drop-stage:has(.nx-shot) .nx-drop-stage-sparkles,
+.nx-drop-stage:has(.nx-shot) .nx-drop-stage-grid {
+  opacity: 0.18;
+}
+
+@keyframes nx-shot-bob {
+  0%, 100% { transform: translate(-50%, -50%) rotate(-8deg); }
+  50% { transform: translate(-50%, calc(-50% - 6px)) rotate(-4deg); }
+}
+
+@keyframes nx-shot-net {
+  0% { transform: scaleY(1) skewX(0); }
+  35% { transform: scaleY(1.18) skewX(-4deg); }
+  70% { transform: scaleY(0.92) skewX(3deg); }
+  100% { transform: scaleY(1) skewX(0); }
+}
+
+@keyframes nx-shot-rim {
+  0%, 100% { transform: scaleX(1); }
+  40% { transform: scaleX(1.1) translateY(1px); }
+}
+
+@keyframes nx-shot-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  75% { transform: translateX(4px); }
+}
+
+@media (max-width: 640px) {
+  .nx-shot {
+    min-height: 17rem;
+    padding-bottom: 2.8rem;
+  }
+
+  .nx-shot-title {
+    font-size: 1.05rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nx-shot-doc.is-demo,
+  .nx-shot-hoop.is-swish .nx-shot-net,
+  .nx-shot-hoop.is-swish .nx-shot-rim,
+  .nx-shot.is-miss .nx-shot-board-inner {
+    animation: none !important;
+  }
 }
 
 /* Studio hero sticker */

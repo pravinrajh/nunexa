@@ -7,6 +7,8 @@ pymupdf==1.25.3
 Pillow==11.1.0
 psycopg[binary]==3.2.4
 python-dotenv==1.0.1
+# Needed when running the worker on Python 3.9 (PEP 604 unions in FastAPI headers)
+eval_type_backport>=0.2.0,<1
 # Gemini SDKs — prefer google-genai when installed; legacy kept for compatibility
 google-generativeai==0.8.4
 google-genai>=1.0.0,<2

@@ -102,6 +102,12 @@ const WORK_LINES = [
   'Hang tight — the good stuff is coming.',
 ]
 
+const EXTRACT_LINES = [
+  'Pulling the fields you picked…',
+  'Almost done — packaging the juice.',
+  'Extracting… this is the fun part.',
+]
+
 const TADA_LINES = [
   'Tadaaa! Here are your most valuable details.',
   'Boom — extracted and ready to keep.',
@@ -220,15 +226,32 @@ export function CoachPulse({
 export function DropCoach({
   dragOver,
   busy,
+  phase = 'idle',
 }: {
   dragOver: boolean
   busy: boolean
+  phase?: 'idle' | 'reading' | 'extracting'
 }) {
-  const lines = busy ? WORK_LINES : dragOver ? ['Yes! Drop it — I’ve got this.'] : DROP_LINES
+  const working = busy || phase === 'reading' || phase === 'extracting'
+  const lines =
+    phase === 'extracting'
+      ? EXTRACT_LINES
+      : working
+        ? WORK_LINES
+        : dragOver
+          ? ['Yes! Drop it — I’ve got this.']
+          : DROP_LINES
   return (
-    <div className={`nx-drop-coach ${dragOver ? 'is-hot' : ''} ${busy ? 'is-busy' : ''}`}>
-      {!busy && <FallingArrows active={!dragOver} />}
-      <CoachBubble lines={lines} tone={busy ? 'orange' : dragOver ? 'green' : 'teal'} />
+    <div
+      className={`nx-drop-coach ${dragOver ? 'is-hot' : ''} ${working ? 'is-busy' : ''}`}
+      data-phase={phase}
+    >
+      {!working && <FallingArrows active={!dragOver} />}
+      {working ? <span className="nx-process-orb" aria-hidden /> : null}
+      <CoachBubble
+        lines={lines}
+        tone={phase === 'extracting' ? 'green' : working ? 'orange' : dragOver ? 'green' : 'teal'}
+      />
     </div>
   )
 }
@@ -283,10 +306,34 @@ export function FeatureTour({
   onGoWorkspace: () => void
 }) {
   const titleId = useId()
+
+  useEffect(() => {
+    if (!open) return
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => {
+      document.body.style.overflow = prev
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [open, onClose])
+
   if (!open) return null
   return (
-    <div className="nx-tour" role="dialog" aria-modal="true" aria-labelledby={titleId}>
-      <div className="nx-tour-card nx-surface-enter">
+    <div
+      className="nx-overlay nx-tour"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={titleId}
+      onClick={onClose}
+    >
+      <div
+        className="nx-tour-card nx-surface-enter"
+        onClick={(e) => e.stopPropagation()}
+      >
         <p className="nx-kicker">Quick tour</p>
         <h2 id={titleId} className="mt-1 font-display text-2xl font-bold tracking-tight">
           Nunexa talks you through it

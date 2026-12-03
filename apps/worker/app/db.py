@@ -11,9 +11,10 @@ from psycopg.rows import dict_row
 
 
 def database_url() -> str:
-    url = os.environ.get("DATABASE_URL")
+    url = (os.environ.get("DATABASE_URL") or "").strip().strip('"').strip("'")
     if not url:
         raise RuntimeError("DATABASE_URL is not set")
+    # Prisma may append ?schema=public; psycopg rejects that query key.
     if "?" in url:
         base, _ = url.split("?", 1)
         return base

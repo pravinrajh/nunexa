@@ -740,7 +740,7 @@ function AuthDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <div
-      className="fixed inset-0 z-40 flex items-end justify-center bg-ink/45 px-3 py-3 sm:items-center sm:px-4"
+      className="nx-overlay fixed inset-0 z-40 flex items-end justify-center bg-ink/45 px-3 py-3 sm:items-center sm:px-4"
       onClick={onClose}
       role="presentation"
     >
