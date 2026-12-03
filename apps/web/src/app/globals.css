@@ -244,24 +244,27 @@ p, li, label, input, select, textarea, button, a, span, td, th {
     font-size: 0.8125rem;
     font-weight: 600;
     white-space: nowrap;
-    transition:
-      color 200ms var(--nx-ease-soft),
-      background-color 200ms var(--nx-ease-soft),
-      border-color 200ms var(--nx-ease-soft),
-      box-shadow 200ms var(--nx-ease-soft);
+    background: transparent;
+    /* Color only — sliding pill owns the gradient glide */
+    transition: color 500ms var(--nx-ease-jelly);
   }
 
-  .nx-admin-nav-item:hover {
+  .nx-admin-nav-item:hover:not(.is-active) {
     color: var(--nx-ink);
     background: color-mix(in srgb, #fff 70%, var(--nx-sky-soft));
     border-color: color-mix(in srgb, var(--nx-brand-teal) 28%, var(--nx-border));
   }
 
-  .nx-admin-nav-item.is-active {
+  .nx-admin-nav-item.is-active,
+  .nx-admin-nav-item.is-active:hover {
     color: #fff;
-    background: var(--nx-primary-grad);
+    background: transparent;
     border-color: transparent;
-    box-shadow: var(--nx-shadow-soft);
+    box-shadow: none;
+  }
+
+  .nx-admin-nav-track .nx-slide-pill {
+    border-radius: var(--nx-radius-control);
   }
 
   .nx-admin-table-wrap {

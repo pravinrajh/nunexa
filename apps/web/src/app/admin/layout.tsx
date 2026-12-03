@@ -1,12 +1,13 @@
 'use client'
 
-import { useState, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { Menu, X } from 'lucide-react'
 import { btnSecondarySm, focusRing } from '@/frontend/ui'
 import { KpiIcon, type KpiIconKey } from '@/frontend/kpi-icons'
 import { SceneBg } from '@/frontend/scene-bg'
+import { SlidingChipRow } from '@/frontend/sliding-chip-row'
 
 const NAV: { href: string; label: string; short: string; icon: KpiIconKey }[] = [
   { href: '/admin', label: 'Overview', short: 'Home', icon: 'building' },
@@ -27,6 +28,10 @@ function navActive(pathname: string | null, href: string) {
 export default function AdminLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname()
   const [menuOpen, setMenuOpen] = useState(false)
+  const activeKey = useMemo(
+    () => NAV.find((item) => navActive(pathname, item.href))?.href ?? '/admin',
+    [pathname],
+  )
 
   return (
     <div className="nx-atmosphere min-h-screen text-ink">
@@ -64,22 +69,29 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
             className="nx-admin-nav hidden min-w-0 flex-1 lg:block"
             aria-label="Admin sections"
           >
-            <div className="nx-admin-nav-track">
+            <SlidingChipRow
+              activeKey={activeKey}
+              scroll
+              className="nx-admin-nav-track"
+              trackClassName="gap-1"
+              pillClassName="shadow-soft"
+            >
               {NAV.map((item) => {
-                const active = navActive(pathname, item.href)
+                const active = item.href === activeKey
                 return (
                   <Link
                     key={item.href}
                     href={item.href}
+                    data-chip={item.href}
                     aria-current={active ? 'page' : undefined}
-                    className={`nx-admin-nav-item ${focusRing} ${active ? 'is-active' : ''}`}
+                    className={`nx-admin-nav-item relative z-[1] ${focusRing} ${active ? 'is-active' : ''}`}
                   >
                     <KpiIcon icon={item.icon} size={26} className="nx-chip-ico" />
                     <span className="truncate">{item.label}</span>
                   </Link>
                 )
               })}
-            </div>
+            </SlidingChipRow>
           </nav>
 
           <Link href="/" className={`${btnSecondarySm} shrink-0`}>
@@ -118,22 +130,31 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
         ) : null}
 
         <div className="border-t border-line/80 px-3 py-2 lg:hidden">
-          <div className="nx-admin-nav-track">
+          <SlidingChipRow
+            activeKey={activeKey}
+            scroll
+            className="nx-admin-nav-track"
+            trackClassName="gap-1"
+            pillClassName="shadow-soft"
+            aria-label="Admin sections"
+            role="navigation"
+          >
             {NAV.map((item) => {
-              const active = navActive(pathname, item.href)
+              const active = item.href === activeKey
               return (
                 <Link
                   key={item.href}
                   href={item.href}
+                  data-chip={item.href}
                   aria-current={active ? 'page' : undefined}
-                  className={`nx-admin-nav-item ${focusRing} ${active ? 'is-active' : ''}`}
+                  className={`nx-admin-nav-item relative z-[1] ${focusRing} ${active ? 'is-active' : ''}`}
                 >
                   <KpiIcon icon={item.icon} size={22} className="nx-chip-ico" />
                   <span>{item.short}</span>
                 </Link>
               )
             })}
-          </div>
+          </SlidingChipRow>
         </div>
       </header>
 
