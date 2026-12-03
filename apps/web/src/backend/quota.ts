@@ -21,8 +21,16 @@ import {
 } from '@/backend/page-counter'
 import { ensurePlansSeeded, getPlanByCode, getStaticPlanDef } from '@/backend/plans'
 
-const FREE_LIFETIME = 7
-const GUEST_MAX = 1
+function readPositiveInt(name: string, fallback: number): number {
+  const raw = process.env[name]?.trim()
+  if (!raw) return fallback
+  const n = Number.parseInt(raw, 10)
+  return Number.isFinite(n) && n > 0 ? n : fallback
+}
+
+const FREE_LIFETIME = readPositiveInt('FREE_LIFETIME_JOBS', 7)
+/** Guest trial cap. Override with GUEST_MAX_JOBS in local .env (default 1 in product). */
+const GUEST_MAX = readPositiveInt('GUEST_MAX_JOBS', 1)
 const COOKIE = 'nunexa_guest'
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -423,7 +431,7 @@ export async function reserveQuotaForJob(input: ReserveQuotaInput) {
       const guestFallback = getStaticPlanDef('guest')!
       const maxPages = guestPlan?.limits?.maxPagesPerJob ?? guestFallback.maxPagesPerJob
       const maxBytes = guestPlan?.limits?.maxFileBytes ?? guestFallback.maxFileBytes
-      const guestLimit = guestPlan?.limits?.maxJobsLifetime ?? GUEST_MAX
+      const guestLimit = Math.max(GUEST_MAX, guestPlan?.limits?.maxJobsLifetime ?? 0)
 
       if (input.fileSize > maxBytes) {
         throw Object.assign(new Error('Guest upload exceeds maximum file size (10 MB).'), {
@@ -439,7 +447,9 @@ export async function reserveQuotaForJob(input: ReserveQuotaInput) {
       }
       if (guest.usedJobs + guest.reservedJobs >= guestLimit) {
         throw Object.assign(
-          new Error('Guest trial limit (1 free extraction) reached. Sign up for 7 lifetime free extractions.'),
+          new Error(
+            `Guest trial limit (${guestLimit} free extraction${guestLimit === 1 ? '' : 's'}) reached. Sign up for ${FREE_LIFETIME} lifetime free extractions.`,
+          ),
           { code: 'INSUFFICIENT_QUOTA', statusCode: 402, checkout: false },
         )
       }
@@ -1633,10 +1643,13 @@ export async function assertApiQuota(organizationId: string) {
 export async function assertGuestQuota() {
   const guest = await getOrCreateGuestSession()
   const guestPlan = await getPlanByCode('guest')
-  const limit = guestPlan?.limits?.maxJobsLifetime ?? GUEST_MAX
+  // Env GUEST_MAX_JOBS wins so local/dev can raise the trial without re-seeding PlanLimit.
+  const limit = Math.max(GUEST_MAX, guestPlan?.limits?.maxJobsLifetime ?? 0)
   if (guest.usedJobs + guest.reservedJobs >= limit) {
     throw Object.assign(
-      new Error('Guest limit is 1 free extraction. Sign up for 7 lifetime free jobs.'),
+      new Error(
+        `Guest limit is ${limit} free extraction${limit === 1 ? '' : 's'}. Sign up for ${FREE_LIFETIME} lifetime free jobs.`,
+      ),
       { code: 'INSUFFICIENT_QUOTA', statusCode: 402, checkout: false },
     )
   }
