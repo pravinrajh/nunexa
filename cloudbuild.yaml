@@ -1,0 +1,23 @@
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args:
+      - build
+      - -f
+      - Dockerfile.web
+      - -t
+      - asia-south1-docker.pkg.dev/viyan-p2p/cloud-run-source-deploy/nunexa-web:latest
+      - .
+  - name: gcr.io/cloud-builders/docker
+    args:
+      - build
+      - -f
+      - Dockerfile.worker
+      - -t
+      - asia-south1-docker.pkg.dev/viyan-p2p/cloud-run-source-deploy/nunexa-worker:latest
+      - .
+images:
+  - asia-south1-docker.pkg.dev/viyan-p2p/cloud-run-source-deploy/nunexa-web:latest
+  - asia-south1-docker.pkg.dev/viyan-p2p/cloud-run-source-deploy/nunexa-worker:latest
+timeout: 1800s
+options:
+  machineType: E2_HIGHCPU_8

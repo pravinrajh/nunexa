@@ -12,7 +12,7 @@ COPY prisma ./prisma
 COPY apps/web ./apps/web
 WORKDIR /app/apps/web
 ENV NEXT_TELEMETRY_DISABLED=1
-ENV NODE_ENV=production
+# Keep NODE_ENV unset during next build so Next can compile; runtime image sets production.
 RUN npx prisma generate --schema=../../prisma/schema.prisma
 RUN npm run build
 
