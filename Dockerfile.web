@@ -1,0 +1,36 @@
+# Nunexa Next.js control plane for Cloud Run
+FROM node:20-bookworm-slim AS deps
+WORKDIR /app/apps/web
+COPY apps/web/package.json apps/web/package-lock.json ./
+RUN npm ci
+
+FROM node:20-bookworm-slim AS builder
+WORKDIR /app
+RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates && rm -rf /var/lib/apt/lists/*
+COPY --from=deps /app/apps/web/node_modules ./apps/web/node_modules
+COPY prisma ./prisma
+COPY apps/web ./apps/web
+WORKDIR /app/apps/web
+ENV NEXT_TELEMETRY_DISABLED=1
+ENV NODE_ENV=production
+RUN npx prisma generate --schema=../../prisma/schema.prisma
+RUN npm run build
+
+FROM node:20-bookworm-slim AS runner
+WORKDIR /app
+ENV NODE_ENV=production
+ENV NEXT_TELEMETRY_DISABLED=1
+ENV PORT=8080
+ENV HOSTNAME=0.0.0.0
+RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates && rm -rf /var/lib/apt/lists/* \
+  && addgroup --system --gid 1001 nodejs \
+  && adduser --system --uid 1001 nextjs
+COPY --from=builder /app/apps/web/public ./apps/web/public
+COPY --from=builder /app/apps/web/.next/standalone ./
+COPY --from=builder /app/apps/web/.next/static ./apps/web/.next/static
+COPY --from=builder /app/apps/web/node_modules/.prisma ./apps/web/node_modules/.prisma
+COPY --from=builder /app/apps/web/node_modules/@prisma ./apps/web/node_modules/@prisma
+COPY prisma ./prisma
+USER nextjs
+EXPOSE 8080
+CMD ["node", "apps/web/server.js"]

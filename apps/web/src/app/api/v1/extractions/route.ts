@@ -217,8 +217,8 @@ export async function POST(req: NextRequest) {
         pageCount: validated.pageCount,
         billablePages: validated.billablePages,
         storageKey: 'pending',
-        status: 'queued',
-        stage: 'queued',
+        status: 'uploading',
+        stage: 'uploading',
         selectedFieldsJson: JSON.stringify(selectedDefs),
         webhookOverrideUrl: webhookOverride || null,
       },
@@ -268,7 +268,10 @@ export async function POST(req: NextRequest) {
       throw uploadErr
     }
 
-    await db.job.update({ where: { id: job.id }, data: { storageKey } })
+    await db.job.update({
+      where: { id: job.id },
+      data: { storageKey, status: 'queued', stage: 'queued' },
+    })
 
     triggerWorkerJob(job.id, requestId)
 

@@ -106,7 +106,8 @@ function isImage(mime: string, name: string) {
 }
 
 /**
- * Left document pane for the git-style comparator: live file preview + OCR text with field highlights.
+ * Source pane for the comparator: live file preview + OCR text with field highlights.
+ * The studio places this pane on the right after upload.
  */
 export function DocumentSourcePane({
   jobId,
@@ -314,7 +315,7 @@ export function DocumentSourcePane({
         ) : (
           <div ref={textRef} className="space-y-3 p-3 sm:p-4">
             <p className="text-xs text-ink-muted">
-              Values taken from the document are highlighted. Click a field on the right to jump here.
+              Values taken from the document are highlighted. Click a field on the left to jump here.
             </p>
             <div
               className="rounded-xl border border-line bg-white p-4 text-[13px] leading-relaxed text-ink-secondary shadow-soft"
@@ -342,11 +343,11 @@ export function ComparatorShell({
   right: ReactNode
 }) {
   return (
-    <div className="nx-compare grid min-h-[28rem] gap-3 lg:grid-cols-2 lg:gap-4 xl:gap-5">
+    <div className="nx-compare nx-compare-split grid min-h-[28rem] gap-3 lg:grid-cols-2 lg:gap-4 xl:gap-5">
+      <div className="min-w-0">{left}</div>
       <div className="min-w-0 lg:sticky lg:top-[4.25rem] lg:max-h-[calc(100vh-5.5rem)] lg:self-start">
-        {left}
+        {right}
       </div>
-      <div className="min-w-0">{right}</div>
     </div>
   )
 }

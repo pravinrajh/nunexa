@@ -13,7 +13,7 @@ export async function getOrgJobStats(organizationId: string) {
       where: {
         organizationId,
         guestSessionId: null,
-        status: { in: ['queued', 'processing', 'classifying', 'parsing', 'queued_extract', 'extracting'] },
+        status: { in: ['uploading', 'queued', 'processing', 'classifying', 'parsing', 'queued_extract', 'extracting'] },
       },
     }),
   ])

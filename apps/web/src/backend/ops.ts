@@ -5,7 +5,7 @@ import { deleteStorageObjectWithFallback } from '@/backend/storage'
 const STUCK_MINUTES = Number(process.env.STUCK_JOB_MINUTES || 30)
 /** Keep originals after extract so users can re-run fields; purge after this many hours. */
 const ORIGINAL_TTL_HOURS = Number(process.env.ORIGINAL_TTL_HOURS || 24)
-const ACTIVE = ['queued', 'processing', 'classifying', 'parsing', 'queued_extract', 'extracting']
+const ACTIVE = ['uploading', 'queued', 'processing', 'classifying', 'parsing', 'queued_extract', 'extracting']
 
 /** Mark long-running jobs as failed (uses DB clock to avoid TZ skew) and release held quota reservations. */
 export async function sweepStuckJobs(olderThanMinutes = STUCK_MINUTES) {

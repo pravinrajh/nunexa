@@ -397,7 +397,7 @@ export function StageTimeline({
   ] as const
 
   let active = 0
-  if (['queued', 'processing', 'classifying', 'parsing'].includes(status)) active = 1
+  if (['uploading', 'queued', 'processing', 'classifying', 'parsing'].includes(status)) active = 1
   else if (status === 'awaiting_selection') active = 2
   else if (['queued_extract', 'extracting'].includes(status)) active = 3
   else if (status === 'completed') active = 4

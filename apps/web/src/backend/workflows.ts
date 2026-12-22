@@ -223,7 +223,7 @@ export async function syncWorkflowWithJob(workflowRunId: string) {
     })
   }
 
-  if (['queued', 'processing', 'classifying', 'parsing'].includes(job.status)) {
+  if (['uploading', 'queued', 'processing', 'classifying', 'parsing'].includes(job.status)) {
     await mark('classify', 'running')
     return run
   }

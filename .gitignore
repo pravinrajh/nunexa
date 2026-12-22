@@ -42,3 +42,6 @@ build/
 # docker volumes
 postgres-data/
 .neon
+
+# Local Netlify folder
+.netlify

@@ -142,6 +142,15 @@ def _has_selected_fields(job: dict) -> bool:
 
 def _process_parse(job: dict, request_id: str | None = None) -> None:
     job_id = job["id"]
+    storage_key = str(job.get("storageKey") or "").strip()
+    if not storage_key or storage_key == "pending":
+        db.update_job(job_id, status="queued", stage="queued")
+        log.warning(
+            "job %s claimed before upload finished; waiting for storage key",
+            job_id,
+            extra={"job_id": job_id, "request_id": request_id, "error_category": "upload_pending"},
+        )
+        return
     try:
         db.update_job(job_id, stage="parsing")
         max_pages, cam_mult = _load_job_plan_limits(job)

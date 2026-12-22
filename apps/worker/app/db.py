@@ -15,10 +15,16 @@ def database_url() -> str:
     if not url:
         raise RuntimeError("DATABASE_URL is not set")
     # Prisma may append ?schema=public; psycopg rejects that query key.
-    if "?" in url:
-        base, _ = url.split("?", 1)
-        return base
-    return url
+    # Keep Cloud SQL socket params such as host=/cloudsql/PROJECT:REGION:INSTANCE.
+    if "?" not in url:
+        return url
+    base, query = url.split("?", 1)
+    kept = [
+        part
+        for part in query.split("&")
+        if part and not part.lower().startswith("schema=")
+    ]
+    return f"{base}?{'&'.join(kept)}" if kept else base
 
 
 @contextmanager
@@ -42,6 +48,8 @@ def claim_next_queued() -> dict[str, Any] | None:
             WHERE id = (
               SELECT id FROM "Job"
               WHERE status = 'queued'
+                AND "storageKey" IS NOT NULL
+                AND "storageKey" <> 'pending'
               ORDER BY "createdAt" ASC
               FOR UPDATE SKIP LOCKED
               LIMIT 1
@@ -82,9 +90,13 @@ def claim_job(job_id: str, from_status: str = "queued") -> dict[str, Any] | None
             UPDATE "Job"
             SET status = %s, stage = %s
             WHERE id = %s AND status = %s
+              AND (
+                %s <> 'queued'
+                OR ("storageKey" IS NOT NULL AND "storageKey" <> 'pending')
+              )
             RETURNING *
             """,
-            (to_status, to_stage, job_id, from_status),
+            (to_status, to_stage, job_id, from_status, from_status),
         ).fetchone()
         conn.commit()
         return dict(row) if row else None

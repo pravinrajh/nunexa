@@ -52,7 +52,7 @@ export async function GET(req: NextRequest) {
         where.status = { in: ['failed', 'canceled', 'cancelled'] }
       } else if (statusParam === 'active') {
         where.status = {
-          in: ['queued', 'processing', 'classifying', 'parsing', 'queued_extract', 'extracting'],
+          in: ['uploading', 'queued', 'processing', 'classifying', 'parsing', 'queued_extract', 'extracting'],
         }
       } else {
         where.status = statusParam
@@ -366,8 +366,8 @@ export async function POST(req: NextRequest) {
         billablePages: validated.billablePages,
         contentSha256,
         storageKey: 'pending',
-        status: 'queued',
-        stage: 'queued',
+        status: 'uploading',
+        stage: 'uploading',
       },
     })
     createdJobId = job.id
@@ -419,7 +419,10 @@ export async function POST(req: NextRequest) {
       throw uploadErr
     }
 
-    await db.job.update({ where: { id: job.id }, data: { storageKey } })
+    await db.job.update({
+      where: { id: job.id },
+      data: { storageKey, status: 'queued', stage: 'queued' },
+    })
 
     triggerWorkerJob(job.id, requestId)
 

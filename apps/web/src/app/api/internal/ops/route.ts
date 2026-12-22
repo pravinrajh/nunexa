@@ -87,7 +87,7 @@ export async function GET(req: NextRequest) {
 }
 
 async function buildOpsOverview() {
-  const activeStatuses = ['queued', 'processing', 'classifying', 'parsing', 'queued_extract', 'extracting']
+  const activeStatuses = ['uploading', 'queued', 'processing', 'classifying', 'parsing', 'queued_extract', 'extracting']
   const [
     jobsActive,
     jobsFailed24h,

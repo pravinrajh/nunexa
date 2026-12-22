@@ -137,7 +137,15 @@ type HistoryItem = {
   pageCount?: number | null
 }
 
+type UploadFileView = {
+  key: string
+  fileName: string
+  status: 'waiting' | 'uploading' | 'reading' | 'ready' | 'error'
+  detail: string
+}
+
 const ACTIVE = new Set([
+  'uploading',
   'queued',
   'processing',
   'classifying',
@@ -861,6 +869,55 @@ export function ExtractPanel({
         ? 'Uploading document'
         : (notice ?? '')
 
+  const uploadedFiles: UploadFileView[] =
+    batchQueue.length > 0
+      ? batchQueue.map((item) => ({
+          key: item.key,
+          fileName: item.fileName,
+          status:
+            item.status === 'uploading'
+              ? 'uploading'
+              : item.status === 'queued'
+                ? 'ready'
+                : item.status === 'error'
+                  ? 'error'
+                  : 'waiting',
+          detail:
+            item.status === 'pending'
+              ? 'Waiting'
+              : item.status === 'uploading'
+                ? 'Uploading…'
+                : item.status === 'queued'
+                  ? item.duplicateOf
+                    ? 'Queued · duplicate'
+                    : 'Queued'
+                  : (item.error ?? 'Failed'),
+        }))
+      : localPreview
+        ? [
+            {
+              key: localPreview.fileName,
+              fileName: localPreview.fileName,
+              status: busy && !job ? 'uploading' : job && ACTIVE.has(job.status) ? 'reading' : 'ready',
+              detail: busy && !job ? 'Uploading…' : job ? humanize(job.status) : 'Uploaded',
+            },
+          ]
+        : job
+          ? [
+              {
+                key: job.id,
+                fileName: job.file_name,
+                status: ACTIVE.has(job.status) ? 'reading' : FAILED_STATES.has(job.status) ? 'error' : 'ready',
+                detail: humanize(job.status),
+              },
+            ]
+          : []
+
+  const pendingSheet =
+    !job && (busy || localPreview || uploadedFiles.length > 0) ? (
+      <PendingWorkSheet files={uploadedFiles} localPreview={localPreview} error={error} />
+    ) : null
+
   const sheet = job ? (
     <div ref={sheetRef} className="nx-work-sheet-anchor scroll-mt-24">
       <WorkSheet
@@ -928,7 +985,7 @@ export function ExtractPanel({
           }}
         />
 
-        {sheet}
+        {sheet ?? pendingSheet}
         {error && (
           <p role="alert" className="text-sm text-red-700">
             {error}
@@ -1289,7 +1346,7 @@ export function ExtractPanel({
         )}
       </section>
 
-      {sheet}
+      {sheet ?? pendingSheet}
 
       {history.length > 0 && (
         <section>
@@ -1481,6 +1538,7 @@ function Library({
 
 function WorkSheet({
   job,
+  files,
   localPreview,
   selected,
   setSelected,
@@ -1502,6 +1560,7 @@ function WorkSheet({
   onOpenDocuments,
 }: {
   job: JobView
+  files: UploadFileView[]
   localPreview?: LocalDocPreview | null
   selected: Record<string, boolean>
   setSelected: Dispatch<SetStateAction<Record<string, boolean>>>
@@ -1666,7 +1725,7 @@ function WorkSheet({
       {job.status === 'awaiting_selection' && job.detected_fields && (
         <div className="space-y-4">
           <p className="text-sm text-ink-secondary">
-            Tick fields to keep. Matching samples are highlighted in the document text on the left.
+            Tick fields to keep. Matching samples are highlighted in the document text on the right.
           </p>
           <ul className="grid gap-2">
             {job.detected_fields.map((f) => {
@@ -2023,20 +2082,145 @@ function WorkSheet({
 
   return (
     <ComparatorShell
-      left={
-        <DocumentSourcePane
-          jobId={job.id}
-          fileName={job.file_name}
-          mimeType={job.mime_type}
-          previewMarkdown={job.preview_markdown}
-          localPreview={localPreview}
-          terms={terms}
-          activeKey={activeField}
-          onSelectField={setActiveField}
-        />
+      left={fieldsPanel}
+      right={
+        <div className="space-y-3">
+          <UploadedFilesRail files={files} uploading={busy && ACTIVE.has(job.status)} />
+          <DocumentSourcePane
+            jobId={job.id}
+            fileName={job.file_name}
+            mimeType={job.mime_type}
+            previewMarkdown={job.preview_markdown}
+            localPreview={localPreview}
+            terms={terms}
+            activeKey={activeField}
+            onSelectField={setActiveField}
+          />
+        </div>
       }
-      right={fieldsPanel}
     />
+  )
+}
+
+function PendingWorkSheet({
+  files,
+  localPreview,
+  error,
+}: {
+  files: UploadFileView[]
+  localPreview: LocalDocPreview | null
+  error: string | null
+}) {
+  const file = files[0]
+  const previewName = localPreview?.fileName || file?.fileName || 'Document'
+  const previewUrl = localPreview?.url
+  const mime = localPreview?.mimeType || ''
+  const showPdf = Boolean(previewUrl) && (mime.includes('pdf') || previewName.toLowerCase().endsWith('.pdf'))
+  const showImg =
+    Boolean(previewUrl) &&
+    (mime.startsWith('image/') || /\.(png|jpe?g|webp|gif|tiff?)$/i.test(previewName))
+
+  return (
+    <ComparatorShell
+      left={
+        <SectionCard className="nx-compare-pane nx-extract-wait space-y-4">
+          <p className="nx-kicker">Extract</p>
+          <h3 className="font-display text-2xl tracking-tight sm:text-3xl">Preparing fields</h3>
+          <p className="text-sm leading-relaxed text-ink-secondary">
+            Your files landed on the right. Nunexa is uploading them, then the extracted fields will
+            appear here.
+          </p>
+          <div className="nx-extract-scan" aria-hidden>
+            <span />
+          </div>
+          <div className="nx-progress-track" aria-hidden>
+            <span />
+          </div>
+          {error ? (
+            <p role="alert" className="text-sm text-[var(--nx-danger)]">
+              {error}
+            </p>
+          ) : (
+            <p className="text-xs text-ink-muted">Keep this tab open while the upload finishes.</p>
+          )}
+        </SectionCard>
+      }
+      right={
+        <div className="space-y-3">
+          <UploadedFilesRail files={files} uploading />
+          <aside className="nx-compare-pane nx-upload-preview flex min-h-[22rem] flex-col overflow-hidden rounded-2xl border border-line bg-white shadow-soft">
+            <div className="flex items-center justify-between gap-2 border-b border-line bg-paper/80 px-3 py-2.5 sm:px-4">
+              <div className="min-w-0">
+                <p className="nx-kicker">Uploaded files</p>
+                <p className="truncate text-sm font-semibold text-ink">{previewName}</p>
+              </div>
+              <span className="nx-upload-pulse">Uploading</span>
+            </div>
+            <div className="flex flex-1 items-center justify-center bg-paper/70 p-3 sm:p-4">
+              {showPdf && previewUrl ? (
+                <iframe
+                  title={`Preview of ${previewName}`}
+                  src={previewUrl}
+                  className="h-[min(70vh,40rem)] w-full rounded-xl border border-line bg-white"
+                />
+              ) : showImg && previewUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={previewUrl}
+                  alt={`Preview of ${previewName}`}
+                  className="mx-auto max-h-[min(70vh,40rem)] w-auto max-w-full rounded-xl border border-line object-contain shadow-soft"
+                />
+              ) : (
+                <p className="text-sm text-ink-muted">File preview will appear here.</p>
+              )}
+            </div>
+          </aside>
+        </div>
+      }
+    />
+  )
+}
+
+function UploadedFilesRail({
+  files,
+  uploading,
+}: {
+  files: UploadFileView[]
+  uploading?: boolean
+}) {
+  if (files.length === 0) return null
+  return (
+    <section
+      aria-label="Uploaded files"
+      className={`nx-file-rail rounded-2xl border border-line bg-white p-3 shadow-soft ${uploading ? 'is-uploading' : ''}`}
+    >
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <p className="nx-kicker">Uploaded files</p>
+        <span className="text-xs font-semibold text-ink-muted">{files.length}</span>
+      </div>
+      <ul className="grid gap-1.5">
+        {files.map((file, i) => (
+          <li
+            key={file.key}
+            className="nx-file-rail-item flex items-center justify-between gap-2 rounded-xl border border-line bg-paper px-3 py-2 text-left text-xs"
+            style={{ ['--i' as string]: i }}
+          >
+            <span className="min-w-0 truncate font-medium text-ink">{file.fileName}</span>
+            <span
+              className={`shrink-0 font-semibold ${
+                file.status === 'error'
+                  ? 'text-[var(--nx-danger)]'
+                  : file.status === 'uploading' || file.status === 'reading'
+                    ? 'text-brand-teal'
+                    : 'text-ink-muted'
+              }`}
+            >
+              {file.detail}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }
 

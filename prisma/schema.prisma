@@ -1,9 +1,10 @@
 // Nunexa — Production PostgreSQL Schema (Phase A + Phase 2 + Phase 3 Financial Integrity)
 
 generator client {
-  provider = "prisma-client-js"
+  provider      = "prisma-client-js"
   // Web app imports @prisma/client — generate into apps/web
-  output   = "../apps/web/node_modules/.prisma/client"
+  output        = "../apps/web/node_modules/.prisma/client"
+  binaryTargets = ["native", "debian-openssl-3.0.x", "linux-musl-openssl-3.0.x"]
 }
 
 datasource db {

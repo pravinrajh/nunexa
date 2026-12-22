@@ -3170,3 +3170,141 @@ p, li, label, input, select, textarea, button, a, span, td, th {
     animation: none !important;
   }
 }
+
+/* Studio upload: extract stays left, files land on the right */
+.nx-upload-flight-track {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.nx-upload-flight-chip {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-radius: 0.9rem;
+  border: 1px solid color-mix(in srgb, var(--nx-brand-teal) 28%, var(--nx-border));
+  background: #fff;
+  padding: 0.55rem 0.8rem;
+  text-align: left;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--nx-ink);
+  box-shadow: 0 10px 24px -18px rgba(24, 119, 242, 0.55);
+  animation: nx-file-fly-right 1.15s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--i) * 0.12s);
+}
+
+.nx-file-rail.is-uploading {
+  border-color: color-mix(in srgb, var(--nx-brand-teal) 35%, var(--nx-border));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--nx-brand-blue) 10%, transparent);
+}
+
+.nx-file-rail-item {
+  animation: nx-file-land 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--i) * 0.08s);
+}
+
+.nx-upload-preview {
+  position: relative;
+}
+
+.nx-upload-preview::after {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: 2.6rem 0.75rem 0.75rem;
+  border-radius: 0.9rem;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    color-mix(in srgb, var(--nx-brand-blue) 16%, transparent) 48%,
+    transparent 100%
+  );
+  animation: nx-upload-scan 1.6s ease-in-out infinite;
+}
+
+.nx-upload-pulse {
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--nx-brand-teal) 14%, #fff);
+  padding: 0.2rem 0.65rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--nx-brand-teal);
+  animation: nx-upload-pulse 1.2s ease-in-out infinite;
+}
+
+.nx-extract-wait {
+  background:
+    radial-gradient(90% 70% at 0% 0%, color-mix(in srgb, var(--nx-sky-soft) 70%, #fff), #fff 62%);
+}
+
+.nx-extract-scan {
+  position: relative;
+  height: 0.55rem;
+  overflow: hidden;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--nx-brand-blue) 10%, #eef5f8);
+}
+
+.nx-extract-scan > span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 38%;
+  border-radius: inherit;
+  background: var(--nx-primary-grad);
+  animation: nx-extract-beam 1.35s ease-in-out infinite;
+}
+
+@keyframes nx-file-fly-right {
+  0% {
+    opacity: 0;
+    transform: translate3d(-18%, 10px, 0) scale(0.96);
+  }
+  55% {
+    opacity: 1;
+    transform: translate3d(8%, 0, 0) scale(1);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(18%, 0, 0) scale(1);
+  }
+}
+
+@keyframes nx-file-land {
+  from {
+    opacity: 0;
+    transform: translate3d(-16px, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes nx-upload-scan {
+  0% { transform: translateY(-70%); opacity: 0.15; }
+  50% { opacity: 0.55; }
+  100% { transform: translateY(70%); opacity: 0.15; }
+}
+
+@keyframes nx-upload-pulse {
+  0%, 100% { opacity: 0.65; }
+  50% { opacity: 1; }
+}
+
+@keyframes nx-extract-beam {
+  0% { transform: translateX(-30%); }
+  100% { transform: translateX(220%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nx-upload-flight-chip,
+  .nx-file-rail-item,
+  .nx-upload-preview::after,
+  .nx-upload-pulse,
+  .nx-extract-scan > span {
+    animation: none !important;
+    transform: none !important;
+  }
+}

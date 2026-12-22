@@ -33,7 +33,7 @@ export async function PATCH(
 
     let rulesJson = row.rulesJson
     let failCount = row.failCount
-    let successCount = row.successCount
+    const successCount = row.successCount
 
     if (body.action === 'unquarantine') {
       // Clear fail streak so worker will use rules again; keep learned rules.
