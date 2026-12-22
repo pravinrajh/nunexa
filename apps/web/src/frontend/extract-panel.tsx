@@ -923,6 +923,7 @@ export function ExtractPanel({
       <WorkSheet
         key={job.id}
         job={job}
+        files={uploadedFiles}
         localPreview={localPreview}
         selected={selected}
         setSelected={setSelected}
